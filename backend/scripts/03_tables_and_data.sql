@@ -10,7 +10,46 @@ create table restaurants
     description text             default null,
     rating      double precision default null,
     price_range int              default null,
-    slot_duration int           not null default 30
+    slot_duration int           not null default 30,
+
+    -- check resto name length 
+    alter table restaurants 
+        drop constraint if exists restaurants_name_min_length
+        add constraint restaurants_name_min_length
+            check (length(name) >= 5);
+
+    -- check resto adress (min 5)
+    alter table restaurants 
+        drop constraint if exists restaurants_address_min_length
+        add constraint restaurants_address_min_length 
+            check (length(address) >= 5);
+
+
+    -- check ville du resto (min 3)
+    alter table restaurants 
+        drop constraint if exists restaurants_city_min_length
+        add constraint restaurants_city_min_length 
+            check (length(address) >= 3);
+
+    -- check num téléphone (format belge, avec ou sans espace entre les chiffres)
+
+
+    -- check longueur description? (min 10)
+    
+
+    -- check valeur rating? (entre 0.0 et 5.0)  
+
+
+    -- check price range? (entre 1 et 4) 
+    
+
+
+    -- check durée du creneau (10, 15, 20, 30 ou 60 minutes)
+    drop constraint if exists restaurant_slot_duration_min
+    add constraint restaurant_slot_duration_min
+    check (slot_duration in (10, 15, 20, 30, 60)),
+
+
 );
 
 create unique index on restaurants (trim(lower(name)), trim(lower(city)));
