@@ -1,14 +1,14 @@
 create or replace function check_guests_capacity_tables()
 returns trigger as $$
 declare
-v_nb_guests int;
+    v_nb_guests int;
     v_total_capacity int;
     v_res_id int;
 begin
     -- on détermine l'id de la réservation selon la table qui déclenche le trigger
     if tg_table_name = 'reservation_tables' then
        v_res_id := new.reservation;
-else
+    else
         v_res_id := new.id;
 end if;
 
@@ -29,11 +29,11 @@ if exists (select 1 from reservations where id = v_res_id and status in ('confir
        if v_total_capacity < v_nb_guests then
            raise exception 'br-02: la capacité totale des tables (%) est insuffisante pour % convives',
            v_total_capacity, v_nb_guests;
-end if;
+       end if;
 
        if v_total_capacity = 0 then
             raise exception 'br-02: une réservation confirmée doit avoir au moins une table associée';
-end if;
+       end if;
 
 end if;
 
