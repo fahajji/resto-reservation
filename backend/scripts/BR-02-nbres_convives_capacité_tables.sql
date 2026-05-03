@@ -1,4 +1,4 @@
-create or replace function check_guests_capacity_tables()
+create or replace function check_reservation_capacity()
 returns trigger as $$
 begin
     if exists(select r.id, r.number_of_guests, coalesce(sum(t.capacity), 0)
