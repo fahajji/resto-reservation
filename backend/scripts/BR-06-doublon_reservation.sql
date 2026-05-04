@@ -9,7 +9,7 @@ begin
                  join reservations r on rt.reservation = r.id
         where rt.table = new.table
           and rt.reservation != new.reservation
-          and r.datetime = (select datetime from reservations where id = new.reservation) -- même instant
+          and r.datetime = (select datetime from reservations where id = new.reservation)
           and r.status in ('confirmed', 'completed')
     ) into v_conflict_exists;
 
@@ -21,7 +21,7 @@ begin
 end;
 $$ language plpgsql;
 
-create trigger trg_check_table_conflict
+create trigger trigger_check_table_conflict
     before insert or update on reservation_tables
     for each row
 execute function fn_check_table_double_booking();
