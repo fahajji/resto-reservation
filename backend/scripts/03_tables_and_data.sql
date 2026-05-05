@@ -32,16 +32,26 @@ create table restaurants
             check (length(address) >= 3);
 
     -- check num téléphone (format belge, avec ou sans espace entre les chiffres)
-
+    alter table restaurants
+        add constraint restaurants_phone_belgian_format
+            check (phone ~ '^(\+32|0)[1-9][0-9]?[0-9\ \-]{7,14}$'
+    );
 
     -- check longueur description? (min 10)
-    
+    alter table restaurants
+        add constraint restaurants_description_min_length
+            check (description is null or length(trim(description)) >= 10);
 
     -- check valeur rating? (entre 0.0 et 5.0)  
+    alter table restaurants
+        add constraint restaurants_rating_range
+            check (rating is null or (rating >= 0.0 and rating <= 5.0));
 
 
-    -- check price range? (entre 1 et 4) 
-    
+    -- check price range? (entre 1 et 4)
+    alter table restaurants
+        add constraint restaurants_price_range_values
+            check (price_range is null or (price_range >= 1 and price_range <= 4));
 
 
     -- check durée du creneau (10, 15, 20, 30 ou 60 minutes)
