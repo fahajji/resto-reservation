@@ -17,15 +17,15 @@ class Security {
     return token;
   }
 
-  static Future<bool> checkPseudoAvailable({String? pseudo}) async {
+  static Future<bool> checkEmailAvailable({String? email}) async {
     final response = await ApiClient.post(
-      'is_pseudo_available',
-      body: json.encode({'pseudo': pseudo}),
+      'is_email_available',
+      body: json.encode({'email': email}),
       anonymous: true,
     );
     final dynamic body = json.decode(response.body);
     if (response.statusCode != 200) {
-      throw Exception('Failed to validate pseudo\n\n${body['message']}');
+      throw Exception('Failed to validate email\n\n${body['message']}');
     }
     return body;
   }
