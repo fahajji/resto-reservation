@@ -144,7 +144,21 @@ $$ language plpgsql security definer;
 
 grant execute on function login to anon;
 
+
 /**************************************************************
+ Fonction qui permet de vérifier si un email est disponible
+ **************************************************************/
+
+create or replace function is_email_available(email text) returns boolean as
+$$
+begin
+    return not exists(select 1 from users where users.email = is_email_available.email);
+end;
+$$ language plpgsql security definer;
+
+grant execute on function is_email_available to anon;
+
+    /**************************************************************
  Fonctions utilitaires vàv de la sécurité
  **************************************************************/
 
