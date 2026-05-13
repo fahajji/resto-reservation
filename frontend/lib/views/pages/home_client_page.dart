@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 void main() async {
@@ -15,9 +16,13 @@ void main() async {
   );
 }
 
-class HomeClientPage extends StatelessWidget {
+class HomeClientPage extends ConsumerStatefulWidget {
   const HomeClientPage({super.key});
+  @override
+  ConsumerState<HomeClientPage> createState() => _HomeClientPage();
+}
 
+class _HomeClientPage extends ConsumerState<HomeClientPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);

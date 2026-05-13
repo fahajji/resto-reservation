@@ -36,7 +36,7 @@ class DebugPanel extends StatelessWidget {
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: () => loginAction(context, 'bruno'),
+                    onPressed: () => loginAction(context, 'brlacroix@epfc.eu', password : 'Password1,'),
                     icon: const Icon(Icons.person),
                     label: const Text('Client (Bruno)'),
                     style: OutlinedButton.styleFrom(
@@ -47,7 +47,7 @@ class DebugPanel extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: () => loginAction(context, 'marc'),
+                    onPressed: () => loginAction(context, 'mamichel@epfc.eu',  password : 'Password1,'),
                     icon: const Icon(Icons.person),
                     label: const Text('Client (Marc)'),
                     style: OutlinedButton.styleFrom(
@@ -62,7 +62,7 @@ class DebugPanel extends StatelessWidget {
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: () => loginAction(context, 'ben'),
+                    onPressed: () => loginAction(context, 'bepenelle@epfc.eu', password : 'Password1,'),
                     icon: const Icon(Icons.manage_accounts),
                     label: const Text('Manager (Benoît)'),
                     style: OutlinedButton.styleFrom(
@@ -73,7 +73,7 @@ class DebugPanel extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: () => loginAction(context, 'geo'),
+                    onPressed: () => loginAction(context, 'gedielman@epfc.eu', password : 'Password1,'),
                     icon: const Icon(Icons.manage_accounts),
                     label: const Text('Manager (Geoffrey)'),
                     style: OutlinedButton.styleFrom(
