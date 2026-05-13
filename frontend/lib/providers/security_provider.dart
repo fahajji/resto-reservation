@@ -17,10 +17,10 @@ class SecurityNotifier extends AsyncNotifier<String?> {
     return state.value;
   }
 
-  Future<void> login(String pseudo, String password) async {
+  Future<void> login(String email, String password) async {
     state = const AsyncLoading();
     try {
-      var token = await Security.login(pseudo, password);
+      var token = await Security.login(email, password);
       Params.setValue('token', token);
       state = AsyncData(token);
     } catch (e) {
