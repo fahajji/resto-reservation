@@ -1,23 +1,39 @@
-import 'package:flutter/material.dart';
-import 'package:intl/date_symbol_data_local.dart';
-import 'package:intl/intl.dart';
+import 'dart:math';
 
-void main() async {
-  await initializeDateFormatting('fr_FR', null);
-  runApp(
-    MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
-        useMaterial3: true,
-      ),
-      home: const LoginPage(),
-    ),
-  );
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:prbd_2526_g01/core/tools/validating_text_editing_controller.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:prbd_2526_g01/core/widgets/dialog_box.dart';
+import 'package:intl/intl.dart';
+import 'package:prbd_2526_g01/models/user.dart';
+import 'package:prbd_2526_g01/providers/security_provider.dart';
+import 'package:prbd_2526_g01/views/widgets/debug_panel.dart';
+
+
+
+class LoginPage extends ConsumerStatefulWidget {
+  @override
+  ConsumerState<LoginPage> createState() => _LoginPageState();
 }
 
-class LoginPage extends StatelessWidget {
-  const LoginPage({super.key});
+class _LoginPageState extends ConsumerState<LoginPage> {
+  final _emailController = ValidatingTextEditingController(
+    validator: User.validateEmail,
+    initialValue: '',
+  );
+  final _passwordController = ValidatingTextEditingController(
+    validator: User.validatePassword,
+    initialValue: '',
+  );
+
+  @override
+  void initState() {
+    _emailController.onAfterValidated = () => setState(() {});
+    _passwordController.onAfterValidated = () => setState(() {});
+    super.initState();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -92,19 +108,28 @@ class LoginPage extends StatelessWidget {
                       ),
                       const SizedBox(height: 12),
                       TextFormField(
-                        decoration: const InputDecoration(
+                        autofocus: true,
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
+                        controller: _emailController,
+                        onFieldSubmitted: (_) => _submitForm(context),
+                        decoration: InputDecoration(
                           labelText: 'Email',
                           border: OutlineInputBorder(),
                           prefixIcon: Icon(Icons.email),
+                          errorText: _emailController.errorText,
                         ),
                         keyboardType: TextInputType.emailAddress,
                       ),
                       const SizedBox(height: 10),
                       TextFormField(
-                        decoration: const InputDecoration(
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
+                        controller: _passwordController,
+                        onFieldSubmitted: (_) => _submitForm(context),
+                        decoration: InputDecoration(
                           labelText: 'Mot de passe',
                           border: OutlineInputBorder(),
                           prefixIcon: Icon(Icons.lock),
+                          errorText: _passwordController.errorText,
                         ),
                         obscureText: true,
                       ),
@@ -118,7 +143,7 @@ class LoginPage extends StatelessWidget {
                       ),
                       const SizedBox(height: 6),
                       TextButton(
-                        onPressed: () {},
+                        onPressed: () => Navigator.pushNamed(context, '/signup'),
                         child: const Text(
                           'Pas encore de compte ? S\'inscrire',
                         ),
@@ -224,4 +249,45 @@ class LoginPage extends StatelessWidget {
       ),
     );
   }
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  _submitForm(BuildContext context) {
+    if (!_validateForm()) return;
+    _login(context, _emailController.text, password: _passwordController.text);
+
+  }
+
+  bool _validateForm() {
+    _emailController.validate();
+    _passwordController.validate();
+    return _isFormValid;
+  }
+
+  bool get _isFormValid =>
+      _emailController.isValid == true && _passwordController.isValid == true;
+
+  void _login(BuildContext context, String mail, {String? password}) async {
+    await ref.read(securityProvider.notifier).login(mail, password ?? mail);
+    var securityState = ref.read(securityProvider);
+
+    if (!context.mounted) return;
+
+    securityState.when(
+      data: (_) => Navigator.pushReplacementNamed(context, '/home'),
+      error: (error, _) => DialogBox(
+        title: 'Login failed',
+        message: 'Bad email and/or password!',
+        actions: ['OK'],
+      ).show(context),
+      loading: () {},
+    );
+  }
 }
+
+

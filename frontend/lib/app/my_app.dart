@@ -21,6 +21,7 @@ class MyApp extends ConsumerWidget {
       routes: {
         '/login': (context) => LoginPage(),
         '/home': (context) => HomeClientPage(),
+        '/signup': (context) => SignupPage(),
       },
     );
   }

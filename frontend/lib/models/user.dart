@@ -1,10 +1,10 @@
 import 'package:prbd_2526_g01/models/security.dart';
 
 class User {
-  static String? validateFullName(String? full_name) {
-    if (full_name == null || full_name.isEmpty) {
+  static String? validateEmail(String? email) {
+    if (email == null || email.isEmpty) {
       return 'required';
-    } else if (full_name.length < 3) {
+    } else if (email.length < 3) {
       return 'must be at least 3 characters';
     } else {
       return null;

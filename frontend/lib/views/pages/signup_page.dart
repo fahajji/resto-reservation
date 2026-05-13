@@ -11,13 +11,13 @@ void main() async {
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
         useMaterial3: true,
       ),
-      home: const SignupMockupScreen(),
+      home: const SignupPage(),
     ),
   );
 }
 
-class SignupMockupScreen extends StatelessWidget {
-  const SignupMockupScreen({super.key});
+class SignupPage extends StatelessWidget {
+  const SignupPage({super.key});
 
   @override
   Widget build(BuildContext context) {

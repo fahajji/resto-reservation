@@ -18,8 +18,8 @@ class _MockupCarouselScreenState extends State<MockupCarouselScreen> {
   int _currentPage = 0;
 
   static final List<({String label, Widget screen})> _mockups = [
-    (label: 'Connexion', screen: const LoginPage()),
-    (label: 'Inscription', screen: const SignupMockupScreen()),
+//    (label: 'Connexion', screen: const LoginPage()),
+    (label: 'Inscription', screen: const SignupPage()),
     (label: 'Accueil client', screen: const HomeClientPage()),
   ];
 
