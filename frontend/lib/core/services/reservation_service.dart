@@ -4,7 +4,7 @@ import 'package:prbd_2526_g01/models/reservation.dart';
 
 class ReservationService {
   static Future<List<Reservation>> fetchReservations() async {
-    final response  = await ApiClient.get('get_my_reservations');
+    final response  = await ApiClient.post('get_my_reservations');
 
     if (response.statusCode == 200) {
       final List data = json.decode(response.body);

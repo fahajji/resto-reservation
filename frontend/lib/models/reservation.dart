@@ -19,12 +19,12 @@ class Reservation {
 
   factory Reservation.fromJson(Map<String, dynamic> json) {
     return Reservation(
-        id: json['id'],
-        client: json['client'],
-        restaurant: json['restaurant'],
+        id: json['id'] ?? 0,
+        client: json['client'] ?? 0,
+        restaurant: json['restaurant'] ?? 0,
         datetime: DateTime.parse(json['datetime']),
-        numberOfGuest: json['number_of_guest'],
-        status:json['status'],
+        numberOfGuest: json['number_of_guest'] ?? 0,
+        status:json['status'] ?? 'unknow',
         specialRequests: json['special_request']
     );
   }
