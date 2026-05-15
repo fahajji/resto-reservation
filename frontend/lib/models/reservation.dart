@@ -3,30 +3,30 @@ class Reservation {
   final int client;
   final int restaurant;
   final DateTime datetime;
-  final int numberOfGuest;
+  final int numberOfGuests;
   final String status;
   final String? specialRequests;
+  final String restaurantName;
 
   Reservation({
     required this.id,
     required this.client,
     required this.restaurant,
     required this.datetime,
-    required this.numberOfGuest,
+    required this.numberOfGuests,
     required this.status,
     this.specialRequests,
+    required this.restaurantName,
   });
 
-  factory Reservation.fromJson(Map<String, dynamic> json) {
-    return Reservation(
-        id: json['id'] ?? 0,
-        client: json['client'] ?? 0,
-        restaurant: json['restaurant'] ?? 0,
-        datetime: DateTime.parse(json['datetime']),
-        numberOfGuest: json['number_of_guest'] ?? 0,
-        status:json['status'] ?? 'unknow',
-        specialRequests: json['special_request']
+  factory Reservation.fromJson(Map<String, dynamic> json) => Reservation(
+      id: json['id'] ?? 0,
+      client: json['client'] ?? 0,
+      restaurant: json['restaurant'] ?? 0,
+      datetime: DateTime.parse(json['datetime']),
+      numberOfGuests: json['number_of_guests'] ?? 0,
+      status:json['status'] ?? 'unknow',
+      specialRequests: json['special_request'],
+      restaurantName: json['restaurant_name']
     );
-  }
-
 }

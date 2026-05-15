@@ -175,7 +175,7 @@ class _HomeClientPageState extends ConsumerState<HomeClientPage> {
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        'Restaurant #${res.restaurant}',
+                                        'Restaurant #${res.restaurantName}',
                                         style: const TextStyle(
                                           fontSize: 16,
                                           fontWeight: FontWeight.bold,
@@ -209,7 +209,7 @@ class _HomeClientPageState extends ConsumerState<HomeClientPage> {
                                           const Icon(Icons.people, size: 16),
                                           const SizedBox(width: 4),
                                           Text(
-                                            '${res.numberOfGuest} convives',
+                                            '${res.numberOfGuests} convives',
                                             style: TextStyle(
                                                 fontSize: 14,
                                                 color: Colors.grey[600]),

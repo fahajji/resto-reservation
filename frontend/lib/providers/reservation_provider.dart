@@ -9,5 +9,6 @@ final reservationsProvider = FutureProvider<List<Reservation>>((ref) async {
   if (authState.asData?.value == null) {
     return [];
   }
-  return ReservationService.fetchReservations();
+  final token = authState.value!;
+  return ReservationService.fetchReservations(token);
 });

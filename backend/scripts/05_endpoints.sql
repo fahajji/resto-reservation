@@ -1,3 +1,18 @@
+drop function if exists get_my_reservations() cascade;
+drop function if exists reservation_type cascade;
+
+create type reservation_type as (
+                                id int,
+                                client int,
+                                restaurant int,
+                                datetime timestamp,
+                                number_of_guests int,
+                                status text,
+                                special_resquests text,
+                                restaurant_name text
+                                );
+
+
 /**************************************************************
   Function reset
  **************************************************************/
@@ -16,20 +31,29 @@ grant execute on function reset_database() to public;
  **************************************************************/
 
 create or replace function get_my_reservations()
-returns setof reservations as $$
+returns setof reservation_type as $$
 declare
-    current_email text := auth.email();
-    current_user_id int;
+    current_user_id int := auth.id();
 begin
-    select u.id into current_user_id
-    from users u
-    where u.email = current_email;
+
+    if current_user_id is null then
+        return;
+    end if;
 
     return query
-    select *
+    select
+        r.id,
+        r.client,
+        r.restaurant,
+        r.datetime,
+        r.number_of_guests,
+        r.status::text,
+        r.special_requests,
+        res.name
     from reservations r
+    join restaurants res on r.restaurant = res.id
     where r.client = current_user_id;
-end
+end;
 $$ language plpgsql stable security definer;
 
 grant execute on function get_my_reservations() to authenticated;
