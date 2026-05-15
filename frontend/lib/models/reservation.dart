@@ -7,6 +7,7 @@ class Reservation {
   final String status;
   final String? specialRequests;
   final String restaurantName;
+  final String restaurantCity;
 
   Reservation({
     required this.id,
@@ -17,6 +18,7 @@ class Reservation {
     required this.status,
     this.specialRequests,
     required this.restaurantName,
+    required this.restaurantCity,
   });
 
   factory Reservation.fromJson(Map<String, dynamic> json) => Reservation(
@@ -27,6 +29,7 @@ class Reservation {
       numberOfGuests: json['number_of_guests'] ?? 0,
       status:json['status'] ?? 'unknow',
       specialRequests: json['special_request'],
-      restaurantName: json['restaurant_name']
+      restaurantName: json['restaurant_name'],
+      restaurantCity: json['restaurant_city']
     );
 }

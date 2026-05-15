@@ -1,12 +1,8 @@
-import 'dart:math';
-
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:prbd_2526_g01/core/tools/validating_text_editing_controller.dart';
-import 'package:intl/date_symbol_data_local.dart';
-import 'package:prbd_2526_g01/core/widgets/dialog_box.dart';
 import 'package:intl/intl.dart';
+import 'package:prbd_2526_g01/core/tools/validating_text_editing_controller.dart';
+import 'package:prbd_2526_g01/core/widgets/dialog_box.dart';
 import 'package:prbd_2526_g01/models/user.dart';
 import 'package:prbd_2526_g01/providers/security_provider.dart';
 import 'package:prbd_2526_g01/views/widgets/debug_panel.dart';

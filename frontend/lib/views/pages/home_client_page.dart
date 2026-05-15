@@ -1,21 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/date_symbol_data_local.dart';
+import 'package:intl/intl.dart';
 import 'package:prbd_2526_g01/providers/reservation_provider.dart';
 import 'package:prbd_2526_g01/providers/security_provider.dart';
-
-void main() async {
-  // Initialisation des dates en français pour le formattage
-  await initializeDateFormatting('fr_FR', null);
-  runApp(
-    const ProviderScope( // Indispensable pour Riverpod
-      child: MaterialApp(
-        debugShowCheckedModeBanner: false,
-        home: HomeClientPage(),
-      ),
-    ),
-  );
-}
 
 class HomeClientPage extends ConsumerStatefulWidget {
   const HomeClientPage({super.key});
@@ -25,7 +12,6 @@ class HomeClientPage extends ConsumerStatefulWidget {
 }
 
 class _HomeClientPageState extends ConsumerState<HomeClientPage> {
-  // Variable pour gérer le filtre sélectionné (optionnel pour l'instant)
   String _selectedFilter = 'all';
 
   @override
@@ -39,19 +25,13 @@ class _HomeClientPageState extends ConsumerState<HomeClientPage> {
         automaticallyImplyLeading: false,
         actions: [
           IconButton(
-            icon: const Icon(Icons.search),
-            onPressed: () {},
-          ),
-          IconButton(
             icon: const Icon(Icons.refresh),
-            tooltip: 'Rafraîchir les données',
+            tooltip: 'Rafraîchir',
             onPressed: () => ref.invalidate(reservationsProvider),
           ),
           IconButton(
             icon: const Icon(Icons.logout),
-            tooltip: 'Déconnexion',
             onPressed: () {
-              // Action de déconnexion via ton securityProvider
               ref.read(securityProvider.notifier).logout();
               Navigator.pushReplacementNamed(context, '/login');
             },
@@ -60,26 +40,6 @@ class _HomeClientPageState extends ConsumerState<HomeClientPage> {
         elevation: 2,
         backgroundColor: theme.colorScheme.primary,
         foregroundColor: theme.colorScheme.onPrimary,
-        surfaceTintColor: Colors.transparent,
-        flexibleSpace: Align(
-          alignment: Alignment.topCenter,
-          child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 2.0),
-              child: Tooltip(
-                message: 'Date/heure simulée utilisée pour les tests.\nCliquez pour modifier.',
-                child: Text(
-                  'mercredi 04/12/2024 16:00',
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: Colors.grey[400],
-                    fontWeight: FontWeight.normal,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
       ),
       body: SafeArea(
         child: Column(
@@ -88,7 +48,12 @@ class _HomeClientPageState extends ConsumerState<HomeClientPage> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16.0, 16.0, 16.0, 0),
               child: SegmentedButton<String>(
-                showSelectedIcon: false,
+                showSelectedIcon: false, // On cache l'encoche pour garder tes icônes centrées
+                style: SegmentedButton.styleFrom(
+                  // Optionnel : tu peux personnaliser les couleurs de sélection ici
+                  selectedBackgroundColor: theme.colorScheme.primaryContainer,
+                  selectedForegroundColor: theme.colorScheme.onPrimaryContainer,
+                ),
                 segments: const [
                   ButtonSegment(
                     value: 'all',
@@ -124,50 +89,59 @@ class _HomeClientPageState extends ConsumerState<HomeClientPage> {
                 },
               ),
             ),
-            const SizedBox(height: 8),
-
-            // Liste dynamique des réservations
             Expanded(
               child: reservationsAsync.when(
                 data: (reservations) {
-                  // Filtrage côté client (exemple simple)
                   final filteredList = _selectedFilter == 'all'
                       ? reservations
                       : reservations.where((r) => r.status == _selectedFilter).toList();
 
                   if (filteredList.isEmpty) {
-                    return const Center(
-                      child: Text("Aucune réservation trouvée."),
-                    );
+                    return const Center(child: Text("Aucune réservation trouvée."));
                   }
 
                   return ListView.builder(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
                     itemCount: filteredList.length,
                     itemBuilder: (context, index) {
                       final res = filteredList[index];
 
+                      // --- LOGIQUE DES STATUTS ---
+                      IconData statusIcon;
+                      Color statusColor;
+                      switch (res.status) {
+                        case 'confirmed':
+                          statusIcon = Icons.check_circle;
+                          statusColor = Colors.green;
+                          break;
+                        case 'pending':
+                          statusIcon = Icons.pending;
+                          statusColor = Colors.orange;
+                          break;
+                        case 'cancelled':
+                          statusIcon = Icons.cancel;
+                          statusColor = Colors.red;
+                          break;
+                        case 'completed':
+                          statusIcon = Icons.event_available;
+                          statusColor = Colors.blue;
+                          break;
+                        default:
+                          statusIcon = Icons.help_outline;
+                          statusColor = Colors.grey;
+                      }
+
                       return Card(
-                        margin: const EdgeInsets.only(bottom: 16),
+                        margin: const EdgeInsets.only(bottom: 12),
                         child: InkWell(
-                          onTap: () {
-                            // Navigation vers le détail (à implémenter)
-                          },
+                          onTap: () { /* Detail page */ },
                           child: Padding(
                             padding: const EdgeInsets.all(16.0),
                             child: Row(
                               children: [
                                 Tooltip(
                                   message: res.status,
-                                  child: Icon(
-                                    res.status == 'confirmed'
-                                        ? Icons.check_circle
-                                        : Icons.pending,
-                                    size: 32,
-                                    color: res.status == 'confirmed'
-                                        ? Colors.green
-                                        : Colors.orange,
-                                  ),
+                                  child: Icon(statusIcon, size: 32, color: statusColor),
                                 ),
                                 const SizedBox(width: 16),
                                 Expanded(
@@ -175,51 +149,28 @@ class _HomeClientPageState extends ConsumerState<HomeClientPage> {
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        'Restaurant #${res.restaurantName}',
-                                        style: const TextStyle(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.bold,
-                                        ),
+                                        res.restaurantName,
+                                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                                       ),
-                                      const SizedBox(height: 4),
+                                      const SizedBox(height: 8),
                                       Row(
                                         children: [
-                                          const Icon(Icons.location_on, size: 14),
+                                          const Icon(Icons.access_time, size: 14, color: Colors.grey),
                                           const SizedBox(width: 4),
                                           Text(
-                                            'Bruxelles',
-                                            style: TextStyle(
-                                                fontSize: 12,
-                                                color: Colors.grey[600]),
-                                          ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Row(
-                                        children: [
-                                          const Icon(Icons.access_time, size: 16),
-                                          const SizedBox(width: 4),
-                                          Text(
-                                            '${res.datetime.day}/${res.datetime.month}/${res.datetime.year} à ${res.datetime.hour}:${res.datetime.minute.toString().padLeft(2, '0')}',
-                                            style: TextStyle(
-                                                fontSize: 14,
-                                                color: Colors.grey[600]),
+                                            DateFormat('E dd/MM/yyyy HH:mm', 'fr_FR').format(res.datetime),
+                                            style: const TextStyle(fontSize: 13),
                                           ),
                                           const SizedBox(width: 12),
-                                          const Icon(Icons.people, size: 16),
+                                          const Icon(Icons.people, size: 14, color: Colors.grey),
                                           const SizedBox(width: 4),
-                                          Text(
-                                            '${res.numberOfGuests} convives',
-                                            style: TextStyle(
-                                                fontSize: 14,
-                                                color: Colors.grey[600]),
-                                          ),
+                                          Text('${res.numberOfGuests}'),
                                         ],
                                       ),
                                     ],
                                   ),
                                 ),
-                                const Icon(Icons.chevron_right),
+                                const Icon(Icons.chevron_right, color: Colors.grey),
                               ],
                             ),
                           ),
@@ -229,23 +180,16 @@ class _HomeClientPageState extends ConsumerState<HomeClientPage> {
                   );
                 },
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (err, stack) => Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Text('Erreur: $err', textAlign: TextAlign.center),
-                  ),
-                ),
+                error: (err, stack) => Center(child: Text('Erreur: $err')),
               ),
             ),
           ],
         ),
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {
-          // Action pour créer une nouvelle réservation
-        },
+        onPressed: () {},
         icon: const Icon(Icons.add),
-        label: const Text('Nouvelle réservation'),
+        label: const Text('Réserver'),
       ),
     );
   }

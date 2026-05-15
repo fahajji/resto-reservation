@@ -17,6 +17,19 @@ class Security {
     return token;
   }
 
+  static Future<bool> checkFullNameAvailable({String? email}) async {
+    final response = await ApiClient.post(
+      'is_full_name_available',
+      body: json.encode({'email': email}),
+      anonymous: true,
+    );
+    final dynamic body = json.decode(response.body);
+    if (response.statusCode != 200) {
+      throw Exception('Failed to validate email\n\n${body['message']}');
+    }
+    return body;
+  }
+
   static Future<bool> checkEmailAvailable({String? email}) async {
     final response = await ApiClient.post(
       'is_email_available',

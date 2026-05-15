@@ -9,7 +9,8 @@ create type reservation_type as (
                                 number_of_guests int,
                                 status text,
                                 special_resquests text,
-                                restaurant_name text
+                                restaurant_name text,
+                                restaurant_city text
                                 );
 
 
@@ -49,7 +50,8 @@ begin
         r.number_of_guests,
         r.status::text,
         r.special_requests,
-        res.name
+        res.name::text,
+        res.city::text
     from reservations r
     join restaurants res on r.restaurant = res.id
     where r.client = current_user_id;

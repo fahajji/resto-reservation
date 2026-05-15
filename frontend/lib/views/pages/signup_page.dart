@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
+import 'package:prbd_2526_g01/core/tools/validating_text_editing_controller.dart';
+import 'package:prbd_2526_g01/models/user.dart';
+import 'package:prbd_2526_g01/providers/security_provider.dart';
+
 
 void main() async {
   await initializeDateFormatting('fr_FR', null);
@@ -16,8 +21,46 @@ void main() async {
   );
 }
 
-class SignupPage extends StatelessWidget {
+class SignupPage extends ConsumerStatefulWidget {
+  @override
+  ConsumerState<SignupPage> createState() => _SignupPageState();
   const SignupPage({super.key});
+}
+
+class _SignupPageState extends ConsumerState<SignupPage> {
+  late ValidatingTextEditingController _emailController;
+  late ValidatingTextEditingController _passwordController;
+  late ValidatingTextEditingController _confirmPasswordController;
+
+
+  @override
+  void initState() {
+    super.initState();
+
+    _emailController = ValidatingTextEditingController(
+      validator: User.validateEmail,
+      asyncValidator: User.validateEmailUnicity,
+    );
+    _emailController.onAfterValidated = () => setState(() {});
+
+    _passwordController = ValidatingTextEditingController(
+      validator: User.validatePassword,
+    );
+    _passwordController.onAfterValidated = () => setState(() {});
+
+    _confirmPasswordController = ValidatingTextEditingController(
+      validator: (value) =>
+          User.validateConfirmPassword(value, _passwordController.text),
+    );
+    _confirmPasswordController.onAfterValidated = () => setState(() {});
+  }
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    _confirmPasswordController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -94,6 +137,7 @@ class SignupPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
+                  controller: _emailController,
                   decoration: const InputDecoration(
                     labelText: 'Email',
                     border: OutlineInputBorder(),
@@ -103,6 +147,7 @@ class SignupPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
+                  controller: _passwordController,
                   decoration: const InputDecoration(
                     labelText: 'Mot de passe',
                     border: OutlineInputBorder(),
@@ -112,6 +157,7 @@ class SignupPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
+                  controller: _confirmPasswordController,
                   decoration: const InputDecoration(
                     labelText: 'Confirmer le mot de passe',
                     border: OutlineInputBorder(),
@@ -148,4 +194,30 @@ class SignupPage extends StatelessWidget {
       ),
     );
   }
+
+  Future<void> _submitForm(BuildContext context) async {
+    if (!await _validateForm()) return;
+    await ref
+        .read(securityProvider.notifier)
+        .signup(
+      email: _emailController.text.trim(),
+      password: _passwordController.text,
+    );
+    if (context.mounted) {
+      Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
+    }
+  }
+
+  Future<bool> _validateForm() async {
+    await _emailController.validateAndWait();
+    await _passwordController.validateAndWait();
+    await _confirmPasswordController.validateAndWait();
+    return _isFormValid;
+  }
+
+  bool get _isFormValid =>
+          _emailController.isValid == true &&
+          _passwordController.isValid == true &&
+          _confirmPasswordController.isValid == true;
+
 }
