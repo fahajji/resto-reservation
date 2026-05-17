@@ -132,6 +132,7 @@ begin
         raise exception 'Utilisateur non connecté.';
     end if;
 
+-- On prend la date de reservation et on le transforme en jour de la semaine(en chiffre).
     v_day_of_week := extract(isodow from p_datetime);
     select exists (
         select 1 from services
@@ -163,7 +164,6 @@ begin
     )
     limit 1;
 
-
     if not found then
         raise exception 'Aucune table n''est disponible pour % personnes à cette heure.', p_num_guests;
     end if;
@@ -173,3 +173,93 @@ end;
 $$ language plpgsql security definer;
 
 grant execute on function save_reservation to authenticated;
+
+/**************************************************************
+  Function edit_reservation
+ **************************************************************/
+
+create or replace function edit_reservation(
+    p_id int, p_datetime timestamp, p_num_guests int, p_special_requests text default null
+) returns void as $$
+declare
+    v_restaurant_id int;
+    v_day_of_week int;
+    v_is_open boolean;
+begin
+    select restaurant into v_restaurant_id from reservations where restaurant = p_id;
+    v_day_of_week := extract(isodow from p_datetime);
+    select exists (
+        select 1 from services
+        where restaurant = v_restaurant_id
+          and day_of_week = v_day_of_week
+          and p_datetime::time >= start_time
+          and p_datetime::time < end_time
+    ) into v_is_open;
+
+    if not v_is_open then
+        raise exception 'Le restaurant est fermé à cette heure-là.';
+    end if;
+
+    update reservations
+    set datetime = p_datetime,
+        number_of_guests = p_num_guests,
+        special_requests = p_special_requests,
+        status = 'pending'
+    where id = p_id;
+
+    delete from reservation_tables where reservation = p_id;
+
+    insert into reservation_tables (reservation, "table")
+    select p_id, t.id
+    from tables t
+    where t.restaurant = v_restaurant_id
+      and t.capacity >= p_num_guests
+      and not exists (
+        select 1 from reservation_tables rt
+                          join reservations res on res.id = rt.reservation
+        where rt."table" = t.id
+          and res.id != p_id
+          and res.datetime = p_datetime
+          and res.status != 'cancelled'
+    )
+    limit 1;
+
+    if not found then
+        raise exception 'Plus de place disponible pour ce nouveau créneau/nombre de personnes.';
+    end if;
+end;
+
+$$ language plpgsql stable security definer;
+
+grant execute on function edit_reservation to authenticated;
+
+
+/**************************************************************
+  Function edit_reservation
+ **************************************************************/
+
+create or replace function cancel_reservation(p_reservation_id int)
+    returns void as $$
+declare
+    v_client_id int := auth.id();
+begin
+
+    if not exists (
+        select 1 from reservations
+        where id = p_reservation_id
+          and client = v_client_id
+    ) then
+        raise exception 'Réservation introuvable ou non autorisée.';
+    end if;
+
+    delete from reservation_tables
+    where reservation = p_reservation_id;
+
+    update reservations
+    set status = 'cancelled'::status_type
+    where id = p_reservation_id;
+
+end;
+$$ language plpgsql security definer;
+
+grant execute on function cancel_reservation to authenticated;
