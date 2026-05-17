@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:prbd_2526_g01/providers/reservation_provider.dart';
 
 class DebugPanel extends StatelessWidget {
   final Function loginAction;
@@ -87,7 +88,8 @@ class DebugPanel extends StatelessWidget {
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
-                onPressed: () {},
+                onPressed: () async {
+                },
                 icon: const Icon(Icons.refresh),
                 label: const Text('Réinitialiser la base de données'),
                 style: OutlinedButton.styleFrom(

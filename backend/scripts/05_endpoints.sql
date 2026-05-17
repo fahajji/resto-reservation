@@ -13,19 +13,23 @@ create type reservation_type as (
                                 restaurant_city text
                                 );
 
+create type restaurant_type as (
+                                id int,
+                                name text,
+                                address text,
+                                city text,
+                                phone text,
+                                description text,
+                                rating double precision,
+                                price_range int,
+                                slot_duration int,
+                                start_time time,
+                                end_time time,
+                                last_reservation_date timestamp,
+                                last_reservation_status text,
+                                has_pending_res boolean
+                               );
 
-/**************************************************************
-  Function reset
- **************************************************************/
-
-create or replace function reset_database()
-returns text as $$
-begin
-
-end;
-$$ language plpgsql security definer;
-
-grant execute on function reset_database() to public;
 
 /**************************************************************
   Function get_my_reservations
@@ -59,3 +63,113 @@ end;
 $$ language plpgsql stable security definer;
 
 grant execute on function get_my_reservations() to authenticated;
+
+/**************************************************************
+  Function get_all_restaurant
+ **************************************************************/
+
+create or replace function get_all_restaurants()
+    returns setof restaurant_type as $$
+declare
+    current_user_id int := auth.id();
+begin
+    if current_user_id is null then
+            return;
+    end if;
+
+    return query
+        select r.id,
+               r.name::text,
+               r.address::text,
+               r.city::text,
+               r.phone:text,
+               r.description,
+               r.rating,
+               r.price_range,
+               r.slot_duration,
+               end_time,
+               last_reservation_date,
+               last_reservation_status,
+               exists (
+                    select 1 from reservations res
+                    where res.restaurant = r.id
+                    and res.client = current_user_id
+                    and res.status = 'pending'
+               )
+        from restaurants r
+        left join lateral (
+            select res.datetime, res.status
+            from reservations res
+            where res.restaurant = r.id
+            and res.client = current_user_id
+            order by res.datetime desc
+            limit 1
+        ) as last_res on true
+        order by r.name;
+end;
+$$ language plpgsql stable security definer;
+
+grant execute on function get_all_restaurants to authenticated;
+
+/**************************************************************
+  Function save_reservation
+ **************************************************************/
+
+
+create or replace function save_reservation(
+    p_restaurant_id int,
+    p_datetime timestamp,
+    p_num_guests int,
+    p_special_requests text default null
+) returns int as $$
+declare
+    v_reservation_id int;
+    v_client_id int := auth.id();
+    v_day_of_week int;
+    v_is_open boolean;
+begin
+    if v_client_id is null then
+        raise exception 'Utilisateur non connecté.';
+    end if;
+
+    v_day_of_week := extract(isodow from p_datetime);
+    select exists (
+        select 1 from services
+        where restaurant = p_restaurant_id
+          and day_of_week = v_day_of_week
+          and p_datetime::time >= start_time
+          and p_datetime::time < end_time
+    ) into v_is_open;
+
+    if not v_is_open then
+        raise exception 'Le restaurant est fermé à cette heure-là.';
+    end if;
+
+    insert into reservations (client, restaurant, datetime, number_of_guests, special_requests)
+    values (v_client_id, p_restaurant_id, p_datetime, p_num_guests, p_special_requests)
+    returning id into v_reservation_id;
+
+    insert into reservation_tables (reservation, "table")
+    select v_reservation_id, t.id
+    from tables t
+    where t.restaurant = p_restaurant_id
+      and t.capacity >= p_num_guests
+      and not exists (
+        select 1 from reservation_tables rt
+                          join reservations res on res.id = rt.reservation
+        where rt."table" = t.id
+          and res.datetime = p_datetime
+          and res.status != 'cancelled'
+    )
+    limit 1;
+
+
+    if not found then
+        raise exception 'Aucune table n''est disponible pour % personnes à cette heure.', p_num_guests;
+    end if;
+
+    return v_reservation_id;
+end;
+$$ language plpgsql security definer;
+
+grant execute on function save_reservation to authenticated;
