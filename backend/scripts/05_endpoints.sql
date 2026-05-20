@@ -235,7 +235,7 @@ grant execute on function edit_reservation to authenticated;
 
 
 /**************************************************************
-  Function edit_reservation
+  Function cancel_reservation
  **************************************************************/
 
 create or replace function cancel_reservation(p_reservation_id int)
@@ -263,3 +263,96 @@ end;
 $$ language plpgsql security definer;
 
 grant execute on function cancel_reservation to authenticated;
+
+
+/**************************************************************
+  Function get_restaurant_for_manager
+ **************************************************************/
+
+create or replace function get_restaurant_for_manager()
+    returns setof restaurant_type as $$
+declare
+    v_manager_id int := auth.id();
+begin
+    if v_manager_id is null then
+        raise exception 'Utilisateur non connecté.';
+    end if;
+
+    return query
+        select
+            r.id,
+            r.name::text,
+            r.address::text,
+            r.city::text,
+            r.phone::text,
+            r.description,
+            r.rating,
+            r.price_range,
+            r.slot_duration,
+            null::time as start_time,
+            null::time as end_time,
+            last_res.datetime,
+            last_res.status::text,
+            exists (
+                select 1 from reservations res
+                where res.restaurant = r.id
+                  and res.status = 'pending'
+            ) as has_pending_res
+        from restaurants r
+                 inner join restaurant_managers rm on rm.restaurant = r.id
+                 left join lateral (
+            select res.datetime, res.status
+            from reservations res
+            where res.restaurant = r.id
+            order by res.datetime desc
+            limit 1
+            ) as last_res on true
+        where rm.manager = v_manager_id
+        order by
+            (last_res.datetime is null) asc,
+            last_res.datetime desc,
+            r.name asc;
+end;
+$$ language plpgsql stable security definer;
+
+grant execute on function get_restaurant_for_manager to authenticated;
+
+/**************************************************************
+  Function get_restaurant_reservations
+ **************************************************************/
+
+create or replace function get_restaurant_reservations(p_restaurant_id int)
+    returns setof reservation_type as $$
+declare
+    v_manager_id int := auth.id();
+begin
+    if not exists (
+        select 1 from restaurant_managers
+        where restaurant = p_restaurant_id and manager = v_manager_id
+    ) then
+        raise exception 'Accès refusé : vous n''êtes pas le manager de ce restaurant.';
+    end if;
+
+    return query
+        select
+            r.id,
+            r.client,
+            r.restaurant,
+            r.datetime,
+            r.number_of_guests,
+            r.status::text,
+            r.special_requests,
+            res.name::text,
+            res.city::text
+        from reservations r
+                 join restaurants res on r.restaurant = res.id
+        where r.restaurant = p_restaurant_id
+        -- 2. Logique de tri
+        order by
+            r.datetime desc,
+            r.id desc;
+end;
+$$ language plpgsql stable security definer;
+
+grant execute on function get_restaurant_reservations(int) to authenticated;
+
