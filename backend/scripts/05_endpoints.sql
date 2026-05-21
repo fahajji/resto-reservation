@@ -82,7 +82,7 @@ begin
                r.name::text,
                r.address::text,
                r.city::text,
-               r.phone:text,
+               r.phone::text,
                r.description,
                r.rating,
                r.price_range,
@@ -355,4 +355,5 @@ end;
 $$ language plpgsql stable security definer;
 
 grant execute on function get_restaurant_reservations(int) to authenticated;
+
 

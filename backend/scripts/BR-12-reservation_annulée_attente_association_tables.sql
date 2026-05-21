@@ -1,14 +1,18 @@
 create or replace function check_no_table_for_pending_or_cancelled()
-returns trigger as $$
+    returns trigger as $$
 declare
-    v_status varchar;
+    v_status text;
 begin
-    select status into v_status
+    select status::text into v_status
     from reservations
     where id = new.reservation;
 
-    if v_status in ('pending', 'cancelled') then
-        raise exception 'une réservation avec le statut % ne peut pas être associée à une table.', v_status;
+    if v_status = 'pending' then
+        raise exception 'une réservation avec le statut en attente ne peut pas être associée à une table.';
+    end if;
+
+    if v_status = 'cancelled' then
+        raise exception 'une réservation avec le statut cancelled ne peut pas être associée à une table.';
     end if;
 
     return new;

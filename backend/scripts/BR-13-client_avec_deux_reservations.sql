@@ -25,7 +25,7 @@ begin
 end;
 $$ language plpgsql;
 
-create trigger trg_check_client_double_reservation
+create trigger trigger_check_client_double_reservation
     before insert or update of datetime, client, status
     on reservations
     for each row

@@ -155,7 +155,7 @@ begin
 end;
 $$ language plpgsql security definer;
 
-grant execute on function is_email_available to anon;
+grant execute on function is_full_name_available to anon;
 
 
 /**************************************************************

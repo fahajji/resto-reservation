@@ -1,4 +1,4 @@
-create or replace function fn_check_table_belongs_to_restaurant()
+create or replace function check_table_belongs_to_restaurant()
 returns trigger as $$
 declare
     v_res_id int;
@@ -20,8 +20,8 @@ begin
 
 return new;
 end
-$$ LANGUAGE plpgsql;
+$$ language plpgsql;
 
 create trigger trg_br03_check_restaurant_match
 before insert or update on reservation_tables
-for each row execute function fn_check_table_belongs_to_restaurant();
+for each row execute function check_table_belongs_to_restaurant();
