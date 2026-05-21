@@ -17,6 +17,10 @@
     <script-file value="$PROJECT_DIR$/backend/scripts/BR-14-creation_reservation_heure_passee.sql" />
     <script-file value="$PROJECT_DIR$/backend/scripts/BR-XX-update_status_reservation.sql" />
     <script-file value="$PROJECT_DIR$/backend/scripts/05_endpoints.sql" />
+    <script-file value="$PROJECT_DIR$/backend/scripts/04.00_checks.sql" />
+    <script-file value="$PROJECT_DIR$/backend/scripts/BR-09-status_reservation.sql" />
+    <script-file value="$PROJECT_DIR$/backend/scripts/BR-11-modification-réservation_terminée_ou_annulée.sql" />
+    <script-file value="$PROJECT_DIR$/backend/scripts/BR-XX-modification_status_user.sql" />
     <script-mode>FILE</script-mode>
     <data-source id="6d275bb5-c69c-4f95-bc29-f6a29631655b" namespace="database/&quot;prbd-2526-g01&quot;" />
     <method v="2" />

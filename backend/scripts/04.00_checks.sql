@@ -11,7 +11,7 @@ alter table USERS -- vs code met USERS en maj mais intellij laisse ne min, est-c
 -- check password_length (min 8)
 alter table users 
     add constraint user_password_length 
-    check (length(passwprd) >= 8);
+    check (length(password) >= 8);
 
 
 -- check password_content (chiffre, maj, min, caractère spec parmis ,;.:!?/$%&@#)
