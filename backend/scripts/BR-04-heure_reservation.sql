@@ -24,15 +24,19 @@ begin
     end if;
 
     if exists (
-        select 1 from reservations r
+        select 1
+        from reservations r
+                 join services s on s.restaurant = r.restaurant
         where r.client = new.client
           and r.id <> coalesce(new.id, 0)
-          and r.status <> 'cancelled'
+          and r.status in ('pending', 'confirmed', 'completed')
           and date(r.datetime) = date(new.datetime)
-          and r.datetime::time >= (select start_time from services where id = v_service_id)
-          and r.datetime::time < (select end_time from services where id = v_service_id)
+          and s.day_of_week = extract(isodow from r.datetime)
+          and r.datetime::time >= s.start_time
+          and r.datetime::time < s.end_time
+          and s.id = v_service_id -- C'est exactement le même service
     ) then
-        raise exception 'Un client ne peut pas avoir deux réservations pour le même service le même jour.';
+        raise exception 'un client ne peut pas avoir deux réservations pour le même service le même jour.';
     end if;
 
     return new;
@@ -40,5 +44,5 @@ end;
 $$ language plpgsql;
 
 create trigger trigger_check_time_reservation
-before insert or update on reservations
-for each row execute function check_time_reservation();
+    before insert or update on reservations
+    for each row execute function check_time_reservation();

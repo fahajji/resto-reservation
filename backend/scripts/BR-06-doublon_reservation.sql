@@ -1,17 +1,12 @@
 create or replace function check_table_double_booking()
     returns trigger as $$
 declare
-    v_res_status status_type;
     v_res_datetime timestamp;
     v_service_id int;
     v_conflict_exists boolean;
 begin
-    select status, datetime into v_res_status, v_res_datetime
+    select datetime into v_res_datetime
     from reservations where id = new.reservation;
-
-    if v_res_status = 'pending' then
-        raise exception 'une réservation avec le statut pending ne peut pas être associée à une table.';
-    end if;
 
     select id into v_service_id
     from services

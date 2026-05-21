@@ -10,6 +10,7 @@ begin
     if v_user_role != 'client' then
         raise exception 'Une réservation doit être associée à un utilisateur ayant le rôle de client.';
     end if;
+    return new;
 end
 $$ language plpgsql;
 
