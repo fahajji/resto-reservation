@@ -131,7 +131,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                       ),
                       const SizedBox(height: 12),
                       ElevatedButton(
-                        onPressed: () {},
+                        onPressed: () => _submitForm(context),
                         style: ElevatedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 12),
                         ),
@@ -166,10 +166,11 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     super.dispose();
   }
 
-  _submitForm(BuildContext context) {
-    if (!_validateForm()) return;
+  void _submitForm(BuildContext context) {
+    if (!_validateForm()) {
+      return;
+    }
     _login(context, _emailController.text, password: _passwordController.text);
-
   }
 
   bool _validateForm() {

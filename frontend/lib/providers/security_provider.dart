@@ -67,10 +67,17 @@ class SecurityNotifier extends AsyncNotifier<String?> {
   Future<void> signup({
     required String email,
     required String password,
+    required String fullName,
+    String? phone,
   }) async {
     state = const AsyncValue.loading();
     try {
-      await Security.signup(email: email, password: password);
+      await Security.signup(
+        email: email,
+        password: password,
+        fullName: fullName,
+        phone: phone,
+      );
       await login(email, password);
       state = AsyncValue.data(Params.getValue('token'));
     } catch (e) {

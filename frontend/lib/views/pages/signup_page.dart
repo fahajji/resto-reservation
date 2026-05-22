@@ -6,7 +6,6 @@ import 'package:prbd_2526_g01/core/tools/validating_text_editing_controller.dart
 import 'package:prbd_2526_g01/models/user.dart';
 import 'package:prbd_2526_g01/providers/security_provider.dart';
 
-
 void main() async {
   await initializeDateFormatting('fr_FR', null);
   runApp(
@@ -22,20 +21,27 @@ void main() async {
 }
 
 class SignupPage extends ConsumerStatefulWidget {
+  const SignupPage({super.key});
+
   @override
   ConsumerState<SignupPage> createState() => _SignupPageState();
-  const SignupPage({super.key});
 }
 
 class _SignupPageState extends ConsumerState<SignupPage> {
+  late ValidatingTextEditingController _fullNameController;
   late ValidatingTextEditingController _emailController;
   late ValidatingTextEditingController _passwordController;
   late ValidatingTextEditingController _confirmPasswordController;
-
+  late TextEditingController _phoneController; // Contrôleur standard car optionnel
 
   @override
   void initState() {
     super.initState();
+
+    _fullNameController = ValidatingTextEditingController(
+      validator: (value) => value == null || value.trim().isEmpty ? 'Le nom est requis' : null,
+    );
+    _fullNameController.onAfterValidated = () => setState(() {});
 
     _emailController = ValidatingTextEditingController(
       validator: User.validateEmail,
@@ -49,16 +55,20 @@ class _SignupPageState extends ConsumerState<SignupPage> {
     _passwordController.onAfterValidated = () => setState(() {});
 
     _confirmPasswordController = ValidatingTextEditingController(
-      validator: (value) =>
-          User.validateConfirmPassword(value, _passwordController.text),
+      validator: (value) => User.validateConfirmPassword(value, _passwordController.text),
     );
     _confirmPasswordController.onAfterValidated = () => setState(() {});
+
+    _phoneController = TextEditingController();
   }
+
   @override
   void dispose() {
+    _fullNameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
+    _phoneController.dispose();
     super.dispose();
   }
 
@@ -71,7 +81,7 @@ class _SignupPageState extends ConsumerState<SignupPage> {
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () {},
+          onPressed: () => Navigator.maybePop(context),
         ),
         title: const Text('Inscription'),
         automaticallyImplyLeading: false,
@@ -92,11 +102,9 @@ class _SignupPageState extends ConsumerState<SignupPage> {
             child: Padding(
               padding: const EdgeInsets.only(top: 2.0),
               child: Tooltip(
-                message:
-                'Date/heure simulée utilisée pour les tests.\nCliquez pour modifier.',
+                message: 'Date/heure simulée utilisée pour les tests.\nCliquez pour modifier.',
                 child: Text(
-                  DateFormat('EEEE dd/MM/yyyy HH:mm', 'fr_FR')
-                      .format(simulatedTime),
+                  DateFormat('EEEE dd/MM/yyyy HH:mm', 'fr_FR').format(simulatedTime),
                   style: TextStyle(
                     fontSize: 10,
                     color: Colors.grey[400],
@@ -112,7 +120,6 @@ class _SignupPageState extends ConsumerState<SignupPage> {
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16.0),
           child: Form(
-            autovalidateMode: AutovalidateMode.onUserInteraction,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -128,45 +135,61 @@ class _SignupPageState extends ConsumerState<SignupPage> {
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 32),
+
+                // CHAMP NOM COMPLET
                 TextFormField(
-                  decoration: const InputDecoration(
-                    labelText: 'Nom complet',
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.person),
+                  controller: _fullNameController,
+                  decoration: InputDecoration(
+                    labelText: 'Nom complet (*)',
+                    border: const OutlineInputBorder(),
+                    prefixIcon: const Icon(Icons.person),
+                    errorText: _fullNameController.errorText,
                   ),
                 ),
                 const SizedBox(height: 16),
+
+                // CHAMP EMAIL
                 TextFormField(
                   controller: _emailController,
-                  decoration: const InputDecoration(
-                    labelText: 'Email',
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.email),
+                  decoration: InputDecoration(
+                    labelText: 'Email (*)',
+                    border: const OutlineInputBorder(),
+                    prefixIcon: const Icon(Icons.email),
+                    errorText: _emailController.errorText,
                   ),
                   keyboardType: TextInputType.emailAddress,
                 ),
                 const SizedBox(height: 16),
+
+                // CHAMP MOT DE PASSE
                 TextFormField(
                   controller: _passwordController,
-                  decoration: const InputDecoration(
-                    labelText: 'Mot de passe',
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.lock),
+                  decoration: InputDecoration(
+                    labelText: 'Mot de passe (*)',
+                    border: const OutlineInputBorder(),
+                    prefixIcon: const Icon(Icons.lock),
+                    errorText: _passwordController.errorText,
                   ),
                   obscureText: true,
                 ),
                 const SizedBox(height: 16),
+
+                // CHAMP CONFIRMER MOT DE PASSE
                 TextFormField(
                   controller: _confirmPasswordController,
-                  decoration: const InputDecoration(
-                    labelText: 'Confirmer le mot de passe',
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.lock_outline),
+                  decoration: InputDecoration(
+                    labelText: 'Confirmer le mot de passe (*)',
+                    border: const OutlineInputBorder(),
+                    prefixIcon: const Icon(Icons.lock_outline),
+                    errorText: _confirmPasswordController.errorText,
                   ),
                   obscureText: true,
                 ),
                 const SizedBox(height: 16),
+
+                // CHAMP TÉLÉPHONE
                 TextFormField(
+                  controller: _phoneController,
                   decoration: const InputDecoration(
                     labelText: 'Téléphone (optionnel)',
                     border: OutlineInputBorder(),
@@ -175,8 +198,10 @@ class _SignupPageState extends ConsumerState<SignupPage> {
                   keyboardType: TextInputType.phone,
                 ),
                 const SizedBox(height: 24),
+
+                // BOUTON INSCRIPTION
                 ElevatedButton(
-                  onPressed: () {},
+                  onPressed: () => _submitForm(context),
                   style: ElevatedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 16),
                   ),
@@ -184,7 +209,9 @@ class _SignupPageState extends ConsumerState<SignupPage> {
                 ),
                 const SizedBox(height: 16),
                 TextButton(
-                  onPressed: () {},
+                  onPressed: () {
+                    Navigator.pushReplacementNamed(context, '/login');
+                  },
                   child: const Text('Déjà un compte ? Se connecter'),
                 ),
               ],
@@ -197,18 +224,22 @@ class _SignupPageState extends ConsumerState<SignupPage> {
 
   Future<void> _submitForm(BuildContext context) async {
     if (!await _validateForm()) return;
-    await ref
-        .read(securityProvider.notifier)
-        .signup(
+
+    // Ajout du full_name et phone dans ton appel de signup
+    await ref.read(securityProvider.notifier).signup(
       email: _emailController.text.trim(),
       password: _passwordController.text,
+      fullName: _fullNameController.text.trim(),
+      phone: _phoneController.text.trim().isEmpty ? null : _phoneController.text.trim(),
     );
+
     if (context.mounted) {
       Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
     }
   }
 
   Future<bool> _validateForm() async {
+    await _fullNameController.validateAndWait();
     await _emailController.validateAndWait();
     await _passwordController.validateAndWait();
     await _confirmPasswordController.validateAndWait();
@@ -216,8 +247,8 @@ class _SignupPageState extends ConsumerState<SignupPage> {
   }
 
   bool get _isFormValid =>
+      _fullNameController.isValid == true &&
           _emailController.isValid == true &&
           _passwordController.isValid == true &&
           _confirmPasswordController.isValid == true;
-
 }

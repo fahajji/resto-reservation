@@ -45,10 +45,12 @@ class Security {
   static Future<void> signup({
     required String email,
     required String password,
+    required String fullName,
+    String? phone,
   }) async {
     final response = await ApiClient.post(
       'signup',
-      body: json.encode({'email': email, 'password': password}),
+      body: json.encode({'email': email, 'password': password, 'full_name': fullName, 'phone': phone}),
       anonymous: true,
     );
     if (response.statusCode != 204) {
