@@ -189,7 +189,14 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     if (!context.mounted) return;
 
     securityState.when(
-      data: (_) => Navigator.pushReplacementNamed(context, '/home'),
+      data: (_) {
+        final securityNotifier = ref.read(securityProvider.notifier);
+        if (securityNotifier.isAdmin) {
+          Navigator.pushReplacementNamed(context, '/my_restaurants');
+        } else {
+          Navigator.pushReplacementNamed(context, '/home');
+        }
+      },
       error: (error, _) => DialogBox(
         title: 'Login failed',
         message: 'Bad email and/or password!',

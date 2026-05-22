@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:prbd_2526_g01/providers/reservation_provider.dart';
 
 class DebugPanel extends StatelessWidget {
   final Function loginAction;

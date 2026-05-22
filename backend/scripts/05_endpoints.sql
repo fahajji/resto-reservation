@@ -266,10 +266,10 @@ grant execute on function cancel_reservation to authenticated;
 
 
 /**************************************************************
-  Function get_restaurant_for_manager
+  Function get_my_restaurants
  **************************************************************/
 
-create or replace function get_restaurant_for_manager()
+create or replace function get_my_restaurants()
     returns setof restaurant_type as $$
 declare
     v_manager_id int := auth.id();
@@ -315,7 +315,7 @@ begin
 end;
 $$ language plpgsql stable security definer;
 
-grant execute on function get_restaurant_for_manager to authenticated;
+grant execute on function get_my_restaurants to authenticated;
 
 /**************************************************************
   Function get_restaurant_reservations

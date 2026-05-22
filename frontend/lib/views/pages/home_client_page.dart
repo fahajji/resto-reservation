@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:prbd_2526_g01/providers/reservation_provider.dart';
+import 'package:prbd_2526_g01/providers/client_state_provider.dart';
 import 'package:prbd_2526_g01/providers/security_provider.dart';
 
 class HomeClientPage extends ConsumerStatefulWidget {
@@ -16,7 +16,7 @@ class _HomeClientPageState extends ConsumerState<HomeClientPage> {
 
   @override
   Widget build(BuildContext context) {
-    final reservationsAsync = ref.watch(reservationsProvider);
+    final reservationsAsync = ref.watch(clientStateProvider);
     final theme = Theme.of(context);
 
     return Scaffold(
@@ -27,7 +27,7 @@ class _HomeClientPageState extends ConsumerState<HomeClientPage> {
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Rafraîchir',
-            onPressed: () => ref.invalidate(reservationsProvider),
+            onPressed: () => ref.invalidate(clientStateProvider),
           ),
           IconButton(
             icon: const Icon(Icons.logout),
@@ -44,13 +44,11 @@ class _HomeClientPageState extends ConsumerState<HomeClientPage> {
       body: SafeArea(
         child: Column(
           children: [
-            // Barre de filtrage par statut
             Padding(
               padding: const EdgeInsets.fromLTRB(16.0, 16.0, 16.0, 0),
               child: SegmentedButton<String>(
-                showSelectedIcon: false, // On cache l'encoche pour garder tes icônes centrées
+                showSelectedIcon: false,
                 style: SegmentedButton.styleFrom(
-                  // Optionnel : tu peux personnaliser les couleurs de sélection ici
                   selectedBackgroundColor: theme.colorScheme.primaryContainer,
                   selectedForegroundColor: theme.colorScheme.onPrimaryContainer,
                 ),
@@ -106,7 +104,6 @@ class _HomeClientPageState extends ConsumerState<HomeClientPage> {
                     itemBuilder: (context, index) {
                       final res = filteredList[index];
 
-                      // --- LOGIQUE DES STATUTS ---
                       IconData statusIcon;
                       Color statusColor;
                       switch (res.status) {
