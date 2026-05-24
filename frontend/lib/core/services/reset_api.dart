@@ -1,9 +1,9 @@
 import 'package:prbd_2526_g01/core/services/api_client.dart';
 
-class ResetService {
+class ResetApi {
   final ApiClient _apiClient;
 
-  ResetService(this._apiClient);
+  ResetApi(this._apiClient);
 
   Future<void> resetDatabase() async {
     await ApiClient.post('/rpc/reset_database');

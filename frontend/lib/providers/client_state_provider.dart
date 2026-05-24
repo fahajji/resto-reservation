@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:prbd_2526_g01/core/services/reservation_service.dart';
+import 'package:prbd_2526_g01/core/services/reservation_api.dart';
 import 'package:prbd_2526_g01/models/reservation.dart';
 import 'package:prbd_2526_g01/providers/security_provider.dart';
 
@@ -17,7 +17,6 @@ class ClientStateNotifier extends AsyncNotifier<List<Reservation>> {
       return [];
     }
 
-    final token = authState.value!;
-    return ReservationService.fetchReservations(token);
+    return await ReservationApi.fetchReservations();
   }
 }

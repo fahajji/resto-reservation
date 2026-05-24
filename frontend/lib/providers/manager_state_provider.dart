@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:prbd_2526_g01/core/services/restaurant_service.dart';
+import 'package:prbd_2526_g01/core/services/restaurant_api.dart';
 import 'package:prbd_2526_g01/models/restaurant.dart';
 import 'package:prbd_2526_g01/providers/security_provider.dart';
 
@@ -16,8 +16,6 @@ class ManagerStateNotifier extends AsyncNotifier<List<Restaurant>> {
     if (authState.value == null) {
       return [];
     }
-
-    final token = authState.value!;
-    return RestaurantService.fetchMyRestaurants(token);
+    return await RestaurantApi.fetchMyRestaurants();
   }
 }

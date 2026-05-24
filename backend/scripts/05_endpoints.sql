@@ -349,7 +349,6 @@ begin
         from reservations r
                  join restaurants res on r.restaurant = res.id
         where r.restaurant = p_restaurant_id
-        -- 2. Logique de tri
         order by
             r.datetime desc,
             r.id desc;
