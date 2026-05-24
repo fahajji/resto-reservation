@@ -11,6 +11,8 @@ class Restaurant {
   final DateTime? lastReservationDatetime;
   final String? lastReservationStatus;
   final bool hasPendingReservations;
+  final int pendingResCount;
+
 
   Restaurant({
     required this.id,
@@ -25,6 +27,7 @@ class Restaurant {
     this.lastReservationDatetime,
     this.lastReservationStatus,
     required this.hasPendingReservations,
+    required this.pendingResCount,
   });
 
   factory Restaurant.fromJson(Map<String, dynamic> json) {
@@ -40,11 +43,12 @@ class Restaurant {
           : null,
       priceRange: json['price_range'] as int,
       slotDuration: json['slot_duration'] as int,
-      lastReservationDatetime: json['datetime'] != null
-          ? DateTime.parse(json['datetime'] as String)
+      lastReservationDatetime: json['last_reservation_date'] != null
+          ? DateTime.parse(json['last_reservation_date'] as String)
           : null,
       lastReservationStatus: json['status'] as String?,
       hasPendingReservations: json['has_pending_res'] as bool? ?? false,
+      pendingResCount: json['pending_res_count'] as int? ?? 0,
     );
   }
 }

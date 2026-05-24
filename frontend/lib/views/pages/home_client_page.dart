@@ -131,7 +131,7 @@ class _HomeClientPageState extends ConsumerState<HomeClientPage> {
                       return Card(
                         margin: const EdgeInsets.only(bottom: 12),
                         child: InkWell(
-                          onTap: () { /* Detail page */ },
+                          onTap: () {},
                           child: Padding(
                             padding: const EdgeInsets.all(16.0),
                             child: Row(

@@ -14,20 +14,21 @@ create type reservation_type as (
                                 );
 
 create type restaurant_type as (
-                                id int,
-                                name text,
-                                address text,
-                                city text,
-                                phone text,
-                                description text,
-                                rating double precision,
-                                price_range int,
-                                slot_duration int,
-                                start_time time,
-                                end_time time,
-                                last_reservation_date timestamp,
-                                last_reservation_status text,
-                                has_pending_res boolean
+                               id int,
+                               name text,
+                               address text,
+                               city text,
+                               phone text,
+                               description text,
+                               rating double precision,
+                               price_range int,
+                               slot_duration int,
+                               start_time time,
+                               end_time time,
+                               last_reservation_date timestamp,
+                               last_reservation_status text,
+                               has_pending_res boolean,
+                               pending_res_count int
                                );
 
 
@@ -74,7 +75,7 @@ declare
     current_user_id int := auth.id();
 begin
     if current_user_id is null then
-            return;
+        return;
     end if;
 
     return query
@@ -87,24 +88,21 @@ begin
                r.rating,
                r.price_range,
                r.slot_duration,
-               end_time,
-               last_reservation_date,
-               last_reservation_status,
-               exists (
-                    select 1 from reservations res
-                    where res.restaurant = r.id
-                    and res.client = current_user_id
-                    and res.status = 'pending'
-               )
+               null::time as start_time,
+               null::time as end_time,
+               last_res.datetime as last_reservation_date,
+               last_res.status::text as last_reservation_status,
+               null::boolean as has_pending_res,
+               null::int as pending_res_count
         from restaurants r
-        left join lateral (
+                 left join lateral (
             select res.datetime, res.status
             from reservations res
             where res.restaurant = r.id
-            and res.client = current_user_id
+              and res.client = current_user_id
             order by res.datetime desc
             limit 1
-        ) as last_res on true
+            ) as last_res on true
         order by r.name;
 end;
 $$ language plpgsql stable security definer;
@@ -291,13 +289,17 @@ begin
             r.slot_duration,
             null::time as start_time,
             null::time as end_time,
-            last_res.datetime,
-            last_res.status::text,
+            last_res.datetime as last_reservation_date,
+            last_res.status::text as last_reservation_status,
             exists (
                 select 1 from reservations res
-                where res.restaurant = r.id
-                  and res.status = 'pending'
-            ) as has_pending_res
+                where res.restaurant = r.id and res.status = 'pending'
+            ) as has_pending_res,
+            (
+                select count(*)::int
+                from reservations res
+                where res.restaurant = r.id and res.status = 'pending'
+            ) as pending_res_count
         from restaurants r
                  inner join restaurant_managers rm on rm.restaurant = r.id
                  left join lateral (

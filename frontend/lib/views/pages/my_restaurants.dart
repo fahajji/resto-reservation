@@ -102,7 +102,7 @@ class _MyRestaurantsPageState extends ConsumerState<MyRestaurantsPage> {
                             const SizedBox(width: 4),
                             Text(
                               restaurant.lastReservationDatetime != null
-                                  ? 'Dernière réservation: ${DateFormat('eee dd/MM/yyyy', 'fr_FR').format(restaurant.lastReservationDatetime!)}'
+                                  ? 'Dernière réservation: ${DateFormat('E dd/MM/yyyy', 'fr_FR').format(restaurant.lastReservationDatetime!)}'
                                   : 'Aucune réservation',
                               style: TextStyle(fontSize: 12, color: Colors.grey[600]),
                             ),
@@ -115,7 +115,7 @@ class _MyRestaurantsPageState extends ConsumerState<MyRestaurantsPage> {
                               const Icon(Icons.pending, size: 14, color: Colors.orange),
                               const SizedBox(width: 4),
                               Text(
-                                'Demande(s) en attente',
+                                '${restaurant.pendingResCount} Demande(s) en attente',
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: Colors.orange[700],
