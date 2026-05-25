@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:prbd_2526_g01/core/services/reservation_api.dart';
 import 'package:prbd_2526_g01/core/services/restaurant_api.dart';
+import 'package:prbd_2526_g01/models/reservation.dart';
 import 'package:prbd_2526_g01/models/restaurant.dart';
 import 'package:prbd_2526_g01/providers/security_provider.dart';
 
@@ -18,4 +20,21 @@ class ManagerStateNotifier extends AsyncNotifier<List<Restaurant>> {
     }
     return await RestaurantApi.fetchMyRestaurants();
   }
+
+  Future<List<Reservation>> getReservations(int restaurantId) async {
+    try {
+      return await ReservationApi.fetchManagementReservations(restaurantId);
+    } catch (e) {
+      throw "Something went wrong!\nPlease try again later.";
+    }
+  }
+
+  Future<Reservation?> getReservation(int reservationId) async {
+    try {
+      return await ReservationApi.fetchReservationDetails(reservationId);
+    } catch (e) {
+      throw "Something went wrong!\nPlease try again later.";
+    }
+  }
+
 }

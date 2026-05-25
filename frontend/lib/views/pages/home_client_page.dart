@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:prbd_2526_g01/providers/client_state_provider.dart';
+import 'package:prbd_2526_g01/providers/client_provider.dart';
 import 'package:prbd_2526_g01/providers/security_provider.dart';
 
 class HomeClientPage extends ConsumerStatefulWidget {
@@ -155,7 +155,7 @@ class _HomeClientPageState extends ConsumerState<HomeClientPage> {
                                           const Icon(Icons.access_time, size: 14, color: Colors.grey),
                                           const SizedBox(width: 4),
                                           Text(
-                                            DateFormat('E dd/MM/yyyy HH:mm', 'fr_FR').format(res.datetime),
+                                              '${DateFormat('E dd/MM/yyyy', 'fr_FR').format(res.datetime)} à ${DateFormat('HH:mm', 'fr_FR').format(res.datetime)}',
                                             style: const TextStyle(fontSize: 13),
                                           ),
                                           const SizedBox(width: 12),

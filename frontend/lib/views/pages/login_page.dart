@@ -191,7 +191,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     securityState.when(
       data: (_) {
         final securityNotifier = ref.read(securityProvider.notifier);
-        if (securityNotifier.isAdmin) {
+        if (securityNotifier.isManager) {
           Navigator.pushReplacementNamed(context, '/my_restaurants');
         } else {
           Navigator.pushReplacementNamed(context, '/home');

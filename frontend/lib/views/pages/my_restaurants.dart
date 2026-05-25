@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:prbd_2526_g01/providers/manager_state_provider.dart';
+import 'package:prbd_2526_g01/providers/manager_provider.dart';
 import 'package:prbd_2526_g01/providers/security_provider.dart';
+import 'package:prbd_2526_g01/views/pages/restaurant_management_reservations.dart';
+
 
 
 class MyRestaurantsPage extends ConsumerStatefulWidget {
@@ -129,6 +131,15 @@ class _MyRestaurantsPageState extends ConsumerState<MyRestaurantsPage> {
                     ),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => RestaurantManagementReservationsPage(
+                            restaurantId: restaurant.id,
+                            restaurantName: restaurant.name,
+                          ),
+                        ),
+                      );
                     },
                   ),
                 );

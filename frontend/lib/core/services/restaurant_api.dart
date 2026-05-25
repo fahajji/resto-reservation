@@ -6,7 +6,7 @@ import 'package:prbd_2526_g01/models/restaurant.dart';
 class RestaurantApi {
   static Future<List<Restaurant>> fetchMyRestaurants() async {
     try {
-      final response = await ApiClient.get('rpc/get_my_restaurants');
+      final response = await ApiClient.get('get_my_restaurants');
 
       if (response.statusCode == 200) {
         final List<dynamic> data = json.decode(response.body);

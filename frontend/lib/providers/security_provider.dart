@@ -12,7 +12,6 @@ final securityProvider = AsyncNotifierProvider<SecurityNotifier, String?>(
 class SecurityNotifier extends AsyncNotifier<String?> {
   @override
   Future<String?> build() async {
-    // pour que le state soit initialisée de manière synchrone
     state = AsyncData(Params.getValue('token'));
     return state.value;
   }
@@ -52,7 +51,7 @@ class SecurityNotifier extends AsyncNotifier<String?> {
     }
   }
 
-  bool get isAdmin => _getRoleFromToken(state.value) == 'manager';
+  bool get isManager => _getRoleFromToken(state.value) == 'manager';
 
   static String? _getRoleFromToken(String? token) {
     if (token == null) return null;

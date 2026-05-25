@@ -10,7 +10,11 @@ create type reservation_type as (
                                 status text,
                                 special_resquests text,
                                 restaurant_name text,
-                                restaurant_city text
+                                restaurant_city text,
+                                restaurant_address text,
+                                restaurant_phone text,
+                                full_name_client text,
+                                email_client text
                                 );
 
 create type restaurant_type as (
@@ -30,6 +34,8 @@ create type restaurant_type as (
                                has_pending_res boolean,
                                pending_res_count int
                                );
+
+
 
 
 /**************************************************************
@@ -56,7 +62,11 @@ begin
         r.status::text,
         r.special_requests,
         res.name::text,
-        res.city::text
+        res.city::text,
+        null::text as restaurant_address,
+        null::text as restaurant_phone,
+        null::text as full_name_client,
+        null::text as email_client
     from reservations r
     join restaurants res on r.restaurant = res.id
     where r.client = current_user_id;
@@ -311,19 +321,19 @@ begin
             ) as last_res on true
         where rm.manager = v_manager_id
         order by
-            (last_res.datetime is null) asc,
+            (last_res.datetime is null),
             last_res.datetime desc,
-            r.name asc;
+            r.name;
 end;
 $$ language plpgsql stable security definer;
 
 grant execute on function get_my_restaurants to authenticated;
 
 /**************************************************************
-  Function get_restaurant_reservations
+  Function get_restaurant_management_reservations
  **************************************************************/
 
-create or replace function get_restaurant_reservations(p_restaurant_id int)
+create or replace function get_restaurant_management_reservations(p_restaurant_id int)
     returns setof reservation_type as $$
 declare
     v_manager_id int := auth.id();
@@ -345,9 +355,14 @@ begin
             r.status::text,
             r.special_requests,
             res.name::text,
-            res.city::text
+            res.city::text,
+            res.address::text,
+            res.phone::text,
+            u.full_name::text,
+            null::text as email
         from reservations r
                  join restaurants res on r.restaurant = res.id
+                 join users u on r.client = u.id
         where r.restaurant = p_restaurant_id
         order by
             r.datetime desc,
@@ -355,6 +370,51 @@ begin
 end;
 $$ language plpgsql stable security definer;
 
-grant execute on function get_restaurant_reservations(int) to authenticated;
+grant execute on function get_restaurant_management_reservations(int) to authenticated;
 
 
+/**************************************************************
+  Function get_restaurant_detail
+ **************************************************************/
+
+create or replace function get_restaurant_detail(p_reservation_id int)
+    returns setof reservation_type as $$
+declare
+    v_manager_id int := auth.id();
+    v_restaurant_id int;
+begin
+    select r.restaurant into v_restaurant_id from reservations r where r.id = p_reservation_id;
+
+    if not exists (
+        select 1 from restaurant_managers
+        where restaurant = v_restaurant_id and manager = v_manager_id
+    ) then
+        raise exception 'Accès refusé : vous n''êtes pas le manager de ce restaurant.';
+    end if;
+
+    return query
+        select
+            r.id,
+            r.client,
+            r.restaurant,
+            r.datetime,
+            r.number_of_guests,
+            r.status::text,
+            r.special_requests,
+            res.name::text,
+            res.city::text,
+            res.address::text,
+            res.phone::text,
+            u.full_name::text,
+            u.email::text,
+            coalesce(string_agg(t.number::text, ', '), 'Aucune table')::text as tables_assigned
+        from reservations r
+                 join restaurants res on r.restaurant = res.id
+                 join users u on r.client = u.id
+                 left join reservation_tables rt on r.id = rt.reservation_id
+                 left join tables t on rt.table_id = t.id
+        where r.id = p_reservation_id
+        group by r.id, res.id, u.id;
+end;
+$$ language plpgsql stable security definer;
+grant execute on function get_restaurant_detail(int) to authenticated;
