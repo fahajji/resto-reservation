@@ -374,6 +374,23 @@ grant execute on function get_restaurant_management_reservations(int) to authent
 
 
 /**************************************************************
+  Function get_rerservation_tables
+ **************************************************************/
+
+create or replace function get_reservation_tables(p_reservation_id int)
+    returns setof tables as $$
+begin
+    return query
+        select t.* from tables t
+                            join reservation_tables rt on t.id = rt."table"
+        where rt.reservation = p_reservation_id;
+end;
+$$ language plpgsql stable security definer;
+
+grant execute on function get_reservation_tables(int) to authenticated;
+
+
+/**************************************************************
   Function get_restaurant_detail
  **************************************************************/
 
@@ -400,21 +417,21 @@ begin
             r.datetime,
             r.number_of_guests,
             r.status::text,
-            r.special_requests,
+            coalesce(r.special_requests, '')::text,
             res.name::text,
             res.city::text,
             res.address::text,
             res.phone::text,
-            u.full_name::text,
-            u.email::text,
-            coalesce(string_agg(t.number::text, ', '), 'Aucune table')::text as tables_assigned
+            coalesce(u.full_name, 'Client Anonyme')::text,
+            coalesce(u.email, '')::text
         from reservations r
                  join restaurants res on r.restaurant = res.id
                  join users u on r.client = u.id
-                 left join reservation_tables rt on r.id = rt.reservation_id
-                 left join tables t on rt.table_id = t.id
-        where r.id = p_reservation_id
-        group by r.id, res.id, u.id;
+        where r.id = p_reservation_id;
 end;
 $$ language plpgsql stable security definer;
+
 grant execute on function get_restaurant_detail(int) to authenticated;
+
+
+

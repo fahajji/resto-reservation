@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:prbd_2526_g01/core/services/reservation_api.dart';
 import 'package:prbd_2526_g01/core/services/restaurant_api.dart';
+import 'package:prbd_2526_g01/core/services/table_api.dart';
 import 'package:prbd_2526_g01/models/reservation.dart';
 import 'package:prbd_2526_g01/models/restaurant.dart';
+import 'package:prbd_2526_g01/models/restaurant_table.dart';
 import 'package:prbd_2526_g01/providers/security_provider.dart';
 
 final managerStateProvider = AsyncNotifierProvider<ManagerStateNotifier, List<Restaurant>>(() {
@@ -37,4 +39,11 @@ class ManagerStateNotifier extends AsyncNotifier<List<Restaurant>> {
     }
   }
 
+  Future<List<RestaurantTable>> getTablesForReservation(int reservationId) async {
+    try {
+      return await TableApi.fetchTablesForReservation(reservationId);
+    } catch (e) {
+      throw "Impossible de charger les tables pour cette réservation.";
+    }
+  }
 }

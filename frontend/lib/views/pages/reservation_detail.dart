@@ -1,212 +1,388 @@
 import 'package:flutter/material.dart';
-import 'package:intl/date_symbol_data_local.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:prbd_2526_g01/models/reservation.dart';
+import 'package:prbd_2526_g01/models/restaurant_table.dart';
+import 'package:prbd_2526_g01/providers/manager_provider.dart';
 
-void main() async {
-  await initializeDateFormatting('fr_FR', null);
-  runApp(
-    MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
-        useMaterial3: true,
-      ),
-      home: const ReservationDetailsMockupScreen(),
-    ),
-  );
+class ReservationDetailsPage extends ConsumerStatefulWidget {
+  final int reservationId;
+
+  const ReservationDetailsPage({
+    super.key,
+    required this.reservationId,
+  });
+
+  @override
+  ConsumerState<ReservationDetailsPage> createState() => _ReservationDetailsPageState();
 }
 
-class ReservationDetailsMockupScreen extends StatelessWidget {
-  const ReservationDetailsMockupScreen({super.key});
+class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsPage> {
+
+  Future<bool> _showConfirmDialog(BuildContext context, String actionMessage) async {
+    return await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Confirmation'),
+        content: Text('Êtes-vous sûr de vouloir $actionMessage cette réservation ?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Non'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Oui, confirmer'),
+          ),
+        ],
+      ),
+    ) ??
+        false;
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final simulatedTime = DateTime(2024, 12, 4, 16, 0);
 
-    return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () {},
-        ),
-        title: const Text('Détails de la réservation'),
-        automaticallyImplyLeading: false,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            tooltip: 'Rafraîchir les données',
-            onPressed: () {},
-          ),
-        ],
-        elevation: 2,
-        backgroundColor: theme.colorScheme.primary,
-        foregroundColor: theme.colorScheme.onPrimary,
-        surfaceTintColor: Colors.transparent,
-        flexibleSpace: Align(
-          alignment: Alignment.topCenter,
-          child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 2.0),
-              child: Tooltip(
-                message:
-                'Date/heure simulée utilisée pour les tests.\nCliquez pour modifier.',
-                child: Text(
-                  DateFormat('EEEE dd/MM/yyyy HH:mm', 'fr_FR')
-                      .format(simulatedTime),
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: Colors.grey[400],
-                    fontWeight: FontWeight.normal,
+    return FutureBuilder<List<dynamic>>(
+      future: Future.wait([
+        ref.read(managerStateProvider.notifier).getReservation(widget.reservationId),
+        ref.read(managerStateProvider.notifier).getTablesForReservation(widget.reservationId),
+      ]),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+
+        if (snapshot.hasError) {
+          return Scaffold(
+            body: Center(child: Text('Erreur : ${snapshot.error}', style: const TextStyle(color: Colors.red))),
+          );
+        }
+
+        final reservation = snapshot.data![0] as Reservation?;
+        final assignedTables = snapshot.data![1] as List<RestaurantTable>;
+
+        if (reservation == null) {
+          return const Scaffold(
+            body: Center(child: Text('Réservation introuvable.')),
+          );
+        }
+
+        final dateStr = DateFormat('E dd/MM/yyyy', 'fr_FR').format(reservation.datetime);
+        final heureStr = DateFormat('HH:mm', 'fr_FR').format(reservation.datetime);
+
+        return Scaffold(
+          appBar: AppBar(
+            leading: IconButton(
+              icon: const Icon(Icons.arrow_back),
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+            title: const Text('Détails de la réservation'),
+            automaticallyImplyLeading: false,
+            actions: [
+              IconButton(
+                icon: const Icon(Icons.refresh),
+                tooltip: 'Rafraîchir les données',
+                onPressed: () => setState(() {}),
+              ),
+            ],
+            elevation: 2,
+            backgroundColor: theme.colorScheme.primary,
+            foregroundColor: theme.colorScheme.onPrimary,
+            surfaceTintColor: Colors.transparent,
+            flexibleSpace: Align(
+              alignment: Alignment.topCenter,
+              child: SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 2.0),
+                  child: Tooltip(
+                    message: 'Date/heure simulée utilisée pour les tests.\nCliquez pour modifier.',
+                    child: Text(
+                      DateFormat('EEEE dd/MM/yyyy HH:mm', 'fr_FR').format(simulatedTime),
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: Colors.grey[400],
+                        fontWeight: FontWeight.normal,
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
+          body: SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.restaurant),
-                          const SizedBox(width: 8),
-                          const Expanded(
-                            child: Text(
-                              'La Trattoria',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
+                          const Text(
+                            'Informations client',
+                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              const Icon(Icons.person, size: 20, color: Colors.grey),
+                              const SizedBox(width: 8),
+                              Text('Nom: ${reservation.fullName}'),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              const Icon(Icons.email, size: 20, color: Colors.grey),
+                              const SizedBox(width: 8),
+                              Text('Email: ${reservation.email ?? 'Non renseigné'}'),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              const Icon(Icons.phone, size: 20, color: Colors.grey),
+                              const SizedBox(width: 8),
+                              Text(
+                                'Téléphone: ${reservation.restaurantPhone ?? 'Non renseigné'}',
+                                style: TextStyle(color: null),
                               ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Détails de la réservation',
+                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              const Icon(Icons.restaurant),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  reservation.restaurantName ?? '',
+                                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          const Divider(),
+                          const SizedBox(height: 16),
+                          Row(
+                            children: [
+                              const Icon(Icons.calendar_today, size: 20),
+                              const SizedBox(width: 8),
+                              Text('Date: $dateStr'),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              const Icon(Icons.access_time, size: 20),
+                              const SizedBox(width: 8),
+                              Text('Heure: $heureStr'),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              const Icon(Icons.people, size: 20),
+                              const SizedBox(width: 8),
+                              Text('Nombre de convives: ${reservation.numberOfGuests}'),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              const Icon(Icons.info, size: 20),
+                              const SizedBox(width: 8),
+                              const Text('Statut: '),
+                              _buildStatusChip(reservation.status),
+                            ],
+                          ),
+
+                          // Section facultative Demandes spéciales (si présente en DB)
+                          if (reservation.specialRequests != null && reservation.specialRequests!.trim().isNotEmpty) ...[
+                            const SizedBox(height: 16),
+                            const Divider(),
+                            const SizedBox(height: 8),
+                            const Text(
+                              'Demandes spéciales',
+                              style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.location_on,
-                            size: 16,
-                            color: Colors.grey,
-                          ),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              'Avenue Louise 45, Bruxelles',
-                              style: TextStyle(color: Colors.grey[600]),
+                            const SizedBox(height: 4),
+                            Text(
+                              reservation.specialRequests!,
+                              style: TextStyle(color: Colors.grey[700]),
                             ),
-                          ),
+                          ],
                         ],
                       ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          const Icon(Icons.phone, size: 16, color: Colors.grey),
-                          const SizedBox(width: 4),
-                          Text(
-                            '+32 2 234 56 78',
-                            style: TextStyle(color: Colors.grey[600]),
-                          ),
-                        ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 4.0, vertical: 8.0),
+                    child: Text(
+                      'Tables assignées',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+
+                  if (reservation.status == 'pending' && assignedTables.isEmpty) ...[
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                      child: Text(
+                        'Aucune table assignée (en attente de confirmation)',
+                        style: TextStyle(color: Colors.grey[600], fontStyle: FontStyle.italic),
                       ),
-                      const SizedBox(height: 16),
-                      const Divider(),
-                      const SizedBox(height: 16),
-                      Row(
-                        children: [
-                          const Icon(Icons.calendar_today, size: 20),
-                          const SizedBox(width: 8),
-                          Text(
-                            'Date: jeu. 05/12/2024',
-                          ),
-                        ],
+                    ),
+                  ] else if (assignedTables.isEmpty) ...[
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                      child: Text(
+                        'Aucune table rattachée.',
+                        style: TextStyle(color: Colors.grey[600]),
                       ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          const Icon(Icons.access_time, size: 20),
-                          const SizedBox(width: 8),
-                          const Text('Heure: 20:00'),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          const Icon(Icons.people, size: 20),
-                          const SizedBox(width: 8),
-                          const Text('Nombre de convives: 4'),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          const Icon(Icons.info, size: 20),
-                          const SizedBox(width: 8),
-                          const Text('Statut: '),
-                          Chip(
-                            label: const Text(
-                              'En attente',
-                              style: TextStyle(fontSize: 12, color: Colors.white),
-                            ),
-                            backgroundColor: const Color(0xFFFF9800),
-                            padding: EdgeInsets.zero,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      const Divider(),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Demandes spéciales',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
+                    ),
+                  ] else ...[
+                    // Liste unitaire des tables comme sur l'image
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8.0),
+                        child: Column(
+                          children: assignedTables.map((table) {
+                            return ListTile(
+                              leading: const Icon(Icons.table_restaurant),
+                              title: Text('Table ${table.tableNumber}'),
+                              trailing: Text(
+                                '(${table.capacity} places)',
+                                style: TextStyle(color: Colors.grey[600]),
+                              ),
+                            );
+                          }).toList(),
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Anniversaire de mariage',
-                        style: TextStyle(color: Colors.grey[700]),
+                    ),
+                  ],
+                  const SizedBox(height: 32),
+
+                  if (reservation.status == 'pending') ...[
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: () {
+                        },
+                        icon: const Icon(Icons.table_restaurant),
+                        label: const Text('Confirmer et assigner tables'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: theme.colorScheme.primaryContainer,
+                          foregroundColor: theme.colorScheme.onPrimaryContainer,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
                       ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-              Row(
-                children: [
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: () {},
-                      icon: const Icon(Icons.edit),
-                      label: const Text('Modifier'),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () {},
-                      icon: const Icon(Icons.cancel),
-                      label: const Text('Annuler'),
+                  ] else if (reservation.status == 'confirmed') ...[
+                    Column(
+                      children: [
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton.icon(
+                            onPressed: () async {
+                              final isConfirmed = await _showConfirmDialog(context, 'marquer comme terminée');
+                              if (isConfirmed) {
+                              }
+                            },
+                            icon: const Icon(Icons.check_circle_outline),
+                            label: const Text('Marquer comme terminée'),
+                            style: ElevatedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: () async {
+                              final isConfirmed = await _showConfirmDialog(context, 'annuler');
+                              if (isConfirmed) {
+                              }
+                            },
+                            icon: const Icon(Icons.cancel_outlined, color: Colors.red),
+                            label: const Text('Annuler', style: TextStyle(color: Colors.red)),
+                            style: OutlinedButton.styleFrom(
+                              side: const BorderSide(color: Colors.red),
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
+                  ],
                 ],
               ),
-            ],
+            ),
           ),
-        ),
+        );
+      },
+    );
+  }
+
+  Widget _buildStatusChip(String status) {
+    Color color = Colors.grey;
+    String label = status;
+    switch (status) {
+      case 'pending':
+        color = Colors.orange;
+        label = 'En attente';
+        break;
+      case 'confirmed':
+        color = Colors.green;
+        label = 'Confirmée';
+        break;
+      case 'completed':
+        color = Colors.blue;
+        label = 'Terminée';
+        break;
+      case 'cancelled':
+        color = Colors.red;
+        label = 'Annulée';
+        break;
+    }
+    return Chip(
+      label: Text(
+        label,
+        style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.bold),
       ),
+      backgroundColor: color,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: const BorderSide(color: Colors.transparent),
+      ),
+      padding: EdgeInsets.zero,
     );
   }
 }

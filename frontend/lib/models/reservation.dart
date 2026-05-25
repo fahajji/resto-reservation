@@ -42,6 +42,6 @@ class Reservation {
       restaurantAddress: json['restaurant_city'],
       restaurantPhone: json['restaurant_city'],
       fullName: json['full_name_client'],
-      email: json['email_client']
+      email: json['email_client'] as String? ?? '',
     );
 }

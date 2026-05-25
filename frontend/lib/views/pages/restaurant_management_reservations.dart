@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:prbd_2526_g01/models/reservation.dart';
 import 'package:prbd_2526_g01/providers/manager_provider.dart';
+import 'package:prbd_2526_g01/views/pages/reservation_detail.dart';
 
 class RestaurantManagementReservationsPage extends ConsumerStatefulWidget {
   final int restaurantId;
@@ -42,7 +43,7 @@ class _RestaurantManagementReservationsPage
             icon: const Icon(Icons.refresh),
             tooltip: 'Rafraîchir les données',
             onPressed: () {
-              setState(() {}); // Relance le FutureBuilder
+              setState(() {});
             },
           ),
         ],
@@ -173,6 +174,16 @@ class _RestaurantManagementReservationsPage
                         margin: const EdgeInsets.only(bottom: 16),
                         child: InkWell(
                           onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => ReservationDetailsPage(
+                                  reservationId: res.id,
+                                ),
+                              ),
+                            ).then((_) {
+                              setState(() {});
+                            });
                           },
                           child: Padding(
                             padding: const EdgeInsets.all(16.0),
@@ -232,7 +243,7 @@ class _RestaurantManagementReservationsPage
       ),
       bottomNavigationBar: BottomNavigationBar(
         type: BottomNavigationBarType.fixed,
-        currentIndex: 0, // Onglet "Réservations" actif par défaut
+        currentIndex: 0,
         onTap: (index) {
           if (index == 0) {
             return;

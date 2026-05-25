@@ -1,0 +1,22 @@
+class RestaurantTable {
+  final int id;
+  final int restaurantId;
+  final int tableNumber;
+  final int capacity;
+
+  RestaurantTable({
+    required this.id,
+    required this.restaurantId,
+    required this.tableNumber,
+    required this.capacity
+  });
+
+  factory RestaurantTable.fromJson(Map<String, dynamic> json) {
+    return RestaurantTable(
+      id: json['id'] as int,
+      restaurantId: json['restaurant'] as int,
+      tableNumber: json['table_number'] as int,
+      capacity: json['capacity'] as int,
+    );
+  }
+}
