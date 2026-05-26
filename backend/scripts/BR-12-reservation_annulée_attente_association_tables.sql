@@ -1,25 +1,22 @@
-create or replace function check_no_table_for_pending_or_cancelled()
+create or replace function check_reservation_status_change()
     returns trigger as $$
-declare
-    v_status text;
 begin
-    select status::text into v_status
-    from reservations
-    where id = new.reservation;
-
-    if v_status = 'pending' then
-        raise exception 'une réservation avec le statut en attente ne peut pas être associée à une table.';
+    if new.status::text in ('pending', 'cancelled') then
+        if exists (
+            select 1 from reservation_tables where reservation = new.id
+        ) then
+            if new.status::text = 'pending' then
+                raise exception 'une réservation avec le statut en attente ne peut pas être associée à une table.';
+            else
+                raise exception 'une réservation avec le statut cancelled ne peut pas être associée à une table.';
+            end if;
+        end if;
     end if;
-
-    if v_status = 'cancelled' then
-        raise exception 'une réservation avec le statut cancelled ne peut pas être associée à une table.';
-    end if;
-
     return new;
 end;
 $$ language plpgsql;
 
-create trigger trigger_no_table_for_invalid_status
-    before insert or update on reservation_tables
+create trigger trigger_reservation_status_update
+    after update of status on reservations
     for each row
-execute function check_no_table_for_pending_or_cancelled();
+execute function check_reservation_status_change();

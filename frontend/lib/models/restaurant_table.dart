@@ -3,12 +3,14 @@ class RestaurantTable {
   final int restaurantId;
   final int tableNumber;
   final int capacity;
+  final bool isOccupied;
 
   RestaurantTable({
     required this.id,
     required this.restaurantId,
     required this.tableNumber,
-    required this.capacity
+    required this.capacity,
+    required this.isOccupied
   });
 
   factory RestaurantTable.fromJson(Map<String, dynamic> json) {
@@ -17,6 +19,7 @@ class RestaurantTable {
       restaurantId: json['restaurant'] as int,
       tableNumber: json['table_number'] as int,
       capacity: json['capacity'] as int,
+      isOccupied: json['is_occupied'] as bool? ?? false
     );
   }
 }

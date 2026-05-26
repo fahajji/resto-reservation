@@ -14,9 +14,10 @@ begin
 end;
 $$ language plpgsql security definer;
 
-create trigger trigger_validate_reservation_capacity
+create constraint trigger trigger_validate_reservation_capacity
     after insert or update of number_of_guests, status
     on reservations
+    deferrable initially deferred
     for each row
 execute function check_reservation_capacity();
 

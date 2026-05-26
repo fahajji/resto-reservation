@@ -46,4 +46,36 @@ class ManagerStateNotifier extends AsyncNotifier<List<Restaurant>> {
       throw "Impossible de charger les tables pour cette réservation.";
     }
   }
+
+  Future<List<RestaurantTable>> getTablesAvailable(int reservationId) async {
+    try {
+      return await TableApi.fetchTablesWithAvailability(reservationId);
+    } catch (e) {
+      throw "Impossible de charger les tables disponibles pour cette réservation.";
+    }
+  }
+
+  Future<void> confirmAndAssignTables(int reservationId, List<int> tableIds) async {
+    try {
+      await TableApi.confirmAndAssignTables(reservationId, tableIds);
+    } catch (e) {
+      throw "Impossible de confirmer l'assignation des tables.";
+    }
+  }
+
+  Future<void> cancelReservation(int reservationId) async {
+    try {
+      await ReservationApi.cancelReservation(reservationId);
+    } catch (e) {
+      throw "Impossible d'annuler la réservation.";
+    }
+  }
+
+  Future<void> completeReservation(int reservationId) async {
+    try {
+      await ReservationApi.completeReservation(reservationId);
+    } catch (e) {
+      throw "Impossible de marquer la réservation comme terminée.";
+    }
+  }
 }

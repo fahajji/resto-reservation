@@ -4,6 +4,8 @@ import 'package:intl/intl.dart';
 import 'package:prbd_2526_g01/models/reservation.dart';
 import 'package:prbd_2526_g01/models/restaurant_table.dart';
 import 'package:prbd_2526_g01/providers/manager_provider.dart';
+import 'package:prbd_2526_g01/views/pages/assign_tables.dart';
+
 
 class ReservationDetailsPage extends ConsumerStatefulWidget {
   final int reservationId;
@@ -222,7 +224,6 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsPage>
                             ],
                           ),
 
-                          // Section facultative Demandes spéciales (si présente en DB)
                           if (reservation.specialRequests != null && reservation.specialRequests!.trim().isNotEmpty) ...[
                             const SizedBox(height: 16),
                             const Divider(),
@@ -268,7 +269,6 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsPage>
                       ),
                     ),
                   ] else ...[
-                    // Liste unitaire des tables comme sur l'image
                     Card(
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 8.0),
@@ -294,6 +294,16 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsPage>
                       width: double.infinity,
                       child: ElevatedButton.icon(
                         onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => AssignTablesPage(
+                                reservationId: widget.reservationId,
+                              ),
+                            ),
+                          ).then((_) {
+                            setState(() {});
+                          });
                         },
                         icon: const Icon(Icons.table_restaurant),
                         label: const Text('Confirmer et assigner tables'),
@@ -312,7 +322,29 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsPage>
                           child: ElevatedButton.icon(
                             onPressed: () async {
                               final isConfirmed = await _showConfirmDialog(context, 'marquer comme terminée');
-                              if (isConfirmed) {
+                              if (isConfirmed && context.mounted) {
+                                try {
+                                  await ref.read(managerStateProvider.notifier).completeReservation(widget.reservationId);
+
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text('La réservation a été marquée comme terminée.'),
+                                        backgroundColor: Colors.green,
+                                      ),
+                                    );
+                                    setState(() {});
+                                  }
+                                } catch (error) {
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text('Erreur : $error'),
+                                        backgroundColor: Colors.red,
+                                      ),
+                                    );
+                                  }
+                                }
                               }
                             },
                             icon: const Icon(Icons.check_circle_outline),
@@ -328,7 +360,29 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsPage>
                           child: OutlinedButton.icon(
                             onPressed: () async {
                               final isConfirmed = await _showConfirmDialog(context, 'annuler');
-                              if (isConfirmed) {
+                              if (isConfirmed && context.mounted) {
+                                try {
+                                  await ref.read(managerStateProvider.notifier).cancelReservation(widget.reservationId);
+
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text('La réservation a été annulée avec succès.'),
+                                        backgroundColor: Colors.green,
+                                      ),
+                                    );
+                                    setState(() {});
+                                  }
+                                } catch (error) {
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text('Erreur : $error'),
+                                        backgroundColor: Colors.red,
+                                      ),
+                                    );
+                                  }
+                                }
                               }
                             },
                             icon: const Icon(Icons.cancel_outlined, color: Colors.red),

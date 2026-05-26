@@ -63,7 +63,38 @@ class ReservationApi {
     }
   }
 
+  static Future<void> cancelReservation(int reservationId) async {
+    try {
+      final response = await ApiClient.post(
+        'cancel_reservation_by_manager',
+        body: jsonEncode({
+          'p_reservation_id': reservationId,
+        }),
+      );
+      if (response.statusCode != 200 && response.statusCode != 204) {
+        throw Exception('Failed to confirm cancel reservation');
+      }
+    } catch (e, st) {
+      debugPrint('$e\n$st');
+      throw Exception('Failed to confirm cancel reservation');
+    }
+  }
 
+  static Future<void> completeReservation(int reservationId) async {
+    try {
+      final response = await ApiClient.post(
+        'complete_reservation',
+        body: jsonEncode({
+          'p_reservation_id': reservationId,
+        }),
+      );
 
-
+      if (response.statusCode != 200 && response.statusCode != 204) {
+        throw Exception('Failed to complete reservation');
+      }
+    } catch (e, st) {
+      debugPrint('$e\n$st');
+      throw Exception('Failed to complete reservation');
+    }
+  }
 }

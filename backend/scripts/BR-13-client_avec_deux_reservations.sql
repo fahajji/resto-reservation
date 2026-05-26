@@ -10,7 +10,7 @@ begin
         where r.client = new.client
           and r.id != new.id
           and r.status in ('pending', 'confirmed', 'completed')
-          and extract(isodow from r.datetime) = extract(isodow from new.datetime)
+          and r.datetime::date = new.datetime::date
           and r.datetime::time >= s.start_time
           and r.datetime::time < s.end_time
           and new.datetime::time >= s.start_time

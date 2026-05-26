@@ -35,6 +35,14 @@ create type restaurant_type as (
                                pending_res_count int
                                );
 
+create type table_type as (
+                                id int,
+                                restaurant int,
+                                table_number int,
+                                capacity int,
+                                is_occupied boolean
+                               );
+
 
 
 
@@ -243,34 +251,47 @@ grant execute on function edit_reservation to authenticated;
 
 
 /**************************************************************
-  Function cancel_reservation
+  Function cancel_reservation_by_client
  **************************************************************/
 
-create or replace function cancel_reservation(p_reservation_id int)
+create or replace function cancel_reservation_by_client(p_reservation_id int)
     returns void as $$
 declare
     v_client_id int := auth.id();
 begin
-
     if not exists (
         select 1 from reservations
-        where id = p_reservation_id
-          and client = v_client_id
+        where id = p_reservation_id and client = v_client_id
     ) then
-        raise exception 'Réservation introuvable ou non autorisée.';
+        raise exception 'Action non autorisée ou réservation introuvable.';
     end if;
 
-    delete from reservation_tables
-    where reservation = p_reservation_id;
+    delete from reservation_tables where reservation = p_reservation_id;
 
     update reservations
     set status = 'cancelled'::status_type
     where id = p_reservation_id;
-
 end;
-$$ language plpgsql security definer;
+$$ language plpgsql volatile security definer;
 
-grant execute on function cancel_reservation to authenticated;
+grant execute on function cancel_reservation_by_client(int) to authenticated;
+
+
+/**************************************************************
+  Function complete_reservation
+ **************************************************************/
+
+
+create or replace function complete_reservation(p_reservation_id int)
+    returns void as $$
+begin
+    update reservations
+    set status = 'completed'
+    where id = p_reservation_id;
+end;
+$$ language plpgsql volatile security definer;
+
+grant execute on function complete_reservation(int) to authenticated;
 
 
 /**************************************************************
@@ -432,6 +453,147 @@ end;
 $$ language plpgsql stable security definer;
 
 grant execute on function get_restaurant_detail(int) to authenticated;
+
+
+/**************************************************************
+  Function get_tables_with_availability
+ **************************************************************/
+
+create or replace function get_tables_with_availability(p_reservation_id int)
+    returns setof table_type as $$
+declare
+    v_manager_id int := auth.id();
+    v_restaurant_id int;
+    v_res_datetime timestamp;
+begin
+    select restaurant, datetime into v_restaurant_id, v_res_datetime
+    from reservations
+    where reservations.id = p_reservation_id;
+
+    if not exists (
+        select 1 from restaurant_managers
+        where restaurant = v_restaurant_id and manager = v_manager_id
+    ) then
+        raise exception 'Accès refusé : vous n''êtes pas le manager de ce restaurant.';
+    end if;
+
+    return query
+        select
+            t.id,
+            t.restaurant,
+            t.table_number,
+            t.capacity,
+            exists (
+                select 1
+                from reservation_tables rt
+                         join reservations r on rt.reservation = r.id
+                where rt."table" = t.id
+                  and r.restaurant = v_restaurant_id
+                  and r.datetime = v_res_datetime
+                  and r.id != p_reservation_id
+                  and r.status in ('confirmed', 'completed')
+            ) as is_occupied
+        from tables t
+        where t.restaurant = v_restaurant_id
+        order by t.table_number;
+end;
+$$ language plpgsql stable security definer;
+
+grant execute on function get_tables_with_availability(int) to authenticated;
+
+
+/**************************************************************
+  Function get_tables_with_availability
+ **************************************************************/
+
+create or replace function confirm_and_assign_tables(p_reservation_id int, p_table_ids int[])
+    returns void as $$
+declare
+    v_manager_id int := auth.id();
+    v_restaurant_id int;
+    v_table_id int;
+begin
+    select restaurant into v_restaurant_id from reservations where id = p_reservation_id;
+
+    if not exists (
+        select 1 from restaurant_managers
+        where restaurant = v_restaurant_id and manager = v_manager_id
+    ) then
+        raise exception 'Accès refusé : vous n''êtes pas le manager de ce restaurant.';
+    end if;
+
+    update reservations
+    set status = 'confirmed'::status_type
+    where id = p_reservation_id;
+
+    delete from reservation_tables where reservation = p_reservation_id;
+
+    foreach v_table_id in array p_table_ids loop
+            insert into reservation_tables (reservation, "table")
+            values (p_reservation_id, v_table_id);
+        end loop;
+end;
+$$ language plpgsql volatile security definer;
+
+grant execute on function confirm_and_assign_tables(int, int[]) to authenticated;
+
+
+/**************************************************************
+  Function cancel_reservation_by_manager
+ **************************************************************/
+
+create or replace function cancel_reservation_by_manager(p_reservation_id int)
+    returns void as $$
+declare
+    v_manager_id int := auth.id();
+    v_restaurant_id int;
+begin
+    select restaurant into v_restaurant_id from reservations where id = p_reservation_id;
+
+    if not exists (
+        select 1 from restaurant_managers
+        where restaurant = v_restaurant_id and manager = v_manager_id
+    ) then
+        raise exception 'Accès refusé : vous n''êtes pas le manager de ce restaurant.';
+    end if;
+
+    delete from reservation_tables where reservation = p_reservation_id;
+
+    update reservations
+    set status = 'cancelled'::status_type
+    where id = p_reservation_id;
+end;
+$$ language plpgsql volatile security definer;
+
+grant execute on function cancel_reservation_by_manager(int) to authenticated;
+
+
+/**************************************************************
+  Function complete_reservation
+ **************************************************************/
+
+create or replace function complete_reservation(p_reservation_id int)
+    returns void as $$
+declare
+    v_manager_id int := auth.id();
+    v_restaurant_id int;
+begin
+    select restaurant into v_restaurant_id from reservations where id = p_reservation_id;
+
+    if not exists (
+        select 1 from restaurant_managers
+        where restaurant = v_restaurant_id and manager = v_manager_id
+    ) then
+        raise exception 'Accès refusé : vous n''êtes pas le manager de ce restaurant.';
+    end if;
+
+    update reservations
+    set status = 'completed'::status_type
+    where id = p_reservation_id;
+end;
+$$ language plpgsql volatile security definer;
+
+grant execute on function  complete_reservation(int) to authenticated;
 
 
 
