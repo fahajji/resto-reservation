@@ -152,6 +152,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             DebugPanel(
               loginAction: _login,
               users: ['ben', 'boris', 'geo', 'admin'],
+              resetAction: () async {
+                await ref.read(securityProvider.notifier).resetDatabase();
+              },
             ),
           ],
         ),

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jwt_decoder/jwt_decoder.dart';
+import 'package:prbd_2526_g01/core/services/reset_api.dart';
 import 'package:prbd_2526_g01/core/tools/params.dart';
 import 'package:prbd_2526_g01/models/security.dart';
 
@@ -81,6 +82,15 @@ class SecurityNotifier extends AsyncNotifier<String?> {
       state = AsyncValue.data(Params.getValue('token'));
     } catch (e) {
       state = AsyncValue.error("Signup failed", StackTrace.current);
+    }
+  }
+
+  Future<void> resetDatabase() async {
+    try {
+      await ResetApi.resetDatabase();
+    } catch (e) {
+      // 💡 On propage le vrai message d'erreur contenant le code HTTP et le JSON de PostgREST
+      throw e.toString().replaceAll('Exception: ', '');
     }
   }
 }

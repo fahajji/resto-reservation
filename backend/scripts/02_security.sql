@@ -33,37 +33,39 @@ create table users
 create unique index on users (trim(lower(email)));
 create unique index on users (trim(lower(full_name)));
 
-create function reset_users()
+create or replace function reset_users()
     returns void as
 $$
 begin
-    -- Désactiver temporairement les triggers sur la table pour permettre la réinitialisation
-    -- sans contraintes de règles métier
-    alter table users disable trigger all;
+    -- 1. On désactive temporairement le trigger pour éviter la boucle infinie
+    alter table users disable trigger encrypt_pass;
 
+    -- 2. On nettoie les tables liées
     truncate table users cascade;
 
+    -- 3. On insère les utilisateurs directement avec leur mot de passe HACHÉ
+    -- en utilisant explicitement les fonctions "auth.crypt" et "auth.gen_salt" du prof
     insert into users (id, email, password, full_name, role)
-    values (1, 'boverhaegen@epfc.eu', 'Password2,', 'Boris', 'manager'),
-           (2, 'bepenelle@epfc.eu', 'Password2,', 'Benoît', 'manager'),
-           (3, 'xapigeolet@epfc.eu', 'Password2,', 'Xavier', 'client'),
-           (4, 'mamichel@epfc.eu', 'Password2,', 'Marc', 'client'),
-           (5, 'gedielman@epfc.eu', 'Password2,', 'Geoffrey', 'manager'),
-           (6, 'brlacroix@epfc.eu', 'Password2,', 'Bruno', 'client'),
-           (7, 'client@epfc.eu', 'Password2,', 'Client', 'client'),
-           (8, 'manager@epfc.eu', 'Password2,', 'Manager', 'manager');
+    values (1, 'boverhaegen@epfc.eu', auth.crypt('Password1,', auth.gen_salt('bf')), 'Boris', 'manager'),
+           (2, 'bepenelle@epfc.eu', auth.crypt('Password1,', auth.gen_salt('bf')), 'Benoît', 'manager'),
+           (3, 'xapigeolet@epfc.eu', auth.crypt('Password1,', auth.gen_salt('bf')), 'Xavier', 'client'),
+           (4, 'mamichel@epfc.eu', auth.crypt('Password1,', auth.gen_salt('bf')), 'Marc', 'client'),
+           (5, 'gedielman@epfc.eu', auth.crypt('Password1,', auth.gen_salt('bf')), 'Geoffrey', 'manager'),
+           (6, 'brlacroix@epfc.eu', auth.crypt('Password1,', auth.gen_salt('bf')), 'Bruno', 'client'),
+           (7, 'client@epfc.eu', auth.crypt('Password1,', auth.gen_salt('bf')), 'Client', 'client'),
+           (8, 'manager@epfc.eu', auth.crypt('Password1,', auth.gen_salt('bf')), 'Manager', 'manager');
 
-    alter table users enable trigger all;
-
+    -- 4. On remet la séquence des IDs à jour
     perform setval('users_id_seq', (select max(id) from users));
 
-    -- met à jour les mots de passe pour forcer le hashage
-    -- noinspection SqlWithoutWhere
-    update users
-    set password = 'Password1,';
+    -- 5. On réactive le trigger pour que les futurs "signup" fonctionnent normalement
+    alter table users enable trigger encrypt_pass;
 
 end;
 $$ language plpgsql security definer;
+
+-- 💡 Très important pour ton bouton Flutter sur l'écran de déconnexion !
+grant execute on function reset_users() to anon;
 
 /**************************************************************
  Trigger pour encrypter automatiquement le mot de passe

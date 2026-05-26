@@ -2,12 +2,20 @@ import 'package:flutter/material.dart';
 
 class DebugPanel extends StatelessWidget {
   final Function loginAction;
+  final Future<void> Function() resetAction;
   final List<String> users;
 
-  DebugPanel({required this.loginAction, required this.users});
+  const DebugPanel({
+    super.key,
+    required this.loginAction,
+    required this.resetAction,
+    required this.users,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return Container(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16.0, 8.0, 16.0, 16.0),
@@ -88,6 +96,54 @@ class DebugPanel extends StatelessWidget {
               width: double.infinity,
               child: OutlinedButton.icon(
                 onPressed: () async {
+                  final isConfirmed = await showDialog<bool>(
+                    context: context,
+                    builder: (context) => AlertDialog(
+                      title: const Text('Réinitialiser la base de données'),
+                      content: const Text(
+                        'Êtes-vous sûr de vouloir réinitialiser la base de données ? '
+                            'Cette action supprimera toutes les données et les restaurera aux valeurs par défaut.',
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.of(context).pop(false),
+                          child: const Text('Annuler'),
+                        ),
+                        ElevatedButton(
+                          onPressed: () => Navigator.of(context).pop(true),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.red,
+                            foregroundColor: Colors.white,
+                          ),
+                          child: const Text('Réinitialiser'),
+                        ),
+                      ],
+                    ),
+                  ) ?? false;
+
+                  if (isConfirmed && context.mounted) {
+                    try {
+                      await resetAction();
+
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Base de données réinitialisée avec succès !'),
+                            backgroundColor: Colors.green,
+                          ),
+                        );
+                      }
+                    } catch (error) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Erreur : $error'),
+                            backgroundColor: Colors.red,
+                          ),
+                        );
+                      }
+                    }
+                  }
                 },
                 icon: const Icon(Icons.refresh),
                 label: const Text('Réinitialiser la base de données'),

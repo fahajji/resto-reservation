@@ -1,11 +1,20 @@
+import 'package:flutter/material.dart';
 import 'package:prbd_2526_g01/core/services/api_client.dart';
 
 class ResetApi {
-  final ApiClient _apiClient;
+  static Future<void> resetDatabase() async {
+    try {
+      final response = await ApiClient.post(
+        'reset_database',
+        anonymous: true,
+      );
 
-  ResetApi(this._apiClient);
-
-  Future<void> resetDatabase() async {
-    await ApiClient.post('/rpc/reset_database');
+      if (response.statusCode != 200 && response.statusCode != 204) {
+        throw Exception("${response.statusCode} - ${response.body}");
+      }
+    } catch (e, st) {
+      debugPrint('$e\n$st');
+      throw Exception('Failed to reset database: $e');
+    }
   }
 }
