@@ -127,6 +127,86 @@ $$ language plpgsql stable security definer;
 
 grant execute on function get_all_restaurants to authenticated;
 
+
+/**************************************************************
+  Function search_restaurants
+ **************************************************************/
+
+drop type if exists restaurant_type cascade;
+
+create type restaurant_type as (
+                                   id int,
+                                   name text,
+                                   address text,
+                                   city text,
+                                   phone text,
+                                   description text,
+                                   rating double precision,
+                                   price_range int,
+                                   slot_duration int,
+                                   start_time time,
+                                   end_time time,
+                                   last_reservation_date timestamp,
+                                   last_reservation_status text,
+                                   has_pending_res boolean,
+                                   pending_res_count int
+                               );
+
+create or replace function search_restaurants(p_search text default '')
+    returns setof restaurant_type as $$
+declare
+    v_client_id int := auth.id();
+begin
+    return query
+        with client_reservations as (
+            select distinct on (r.restaurant)
+                r.restaurant,
+                r.datetime,
+                r.status::text
+            from reservations r
+            where r.client = v_client_id
+            order by r.restaurant, r.datetime desc
+        ),
+             pending_counts as (
+                 select r.restaurant, count(*) as total
+                 from reservations r
+                 where r.client = v_client_id and r.status = 'pending'
+                 group by r.restaurant
+             )
+        select
+            res.id,
+            res.name::text,
+            res.address::text,
+            res.city::text,
+            res.phone::text,
+            res.description,
+            res.rating,
+            res.price_range,
+            res.slot_duration,
+            (select min(s.start_time) from services s where s.restaurant = res.id) as start_time,
+            (select max(s.end_time) from services s where s.restaurant = res.id) as end_time,
+
+            c_res.datetime as last_reservation_date,
+            c_res.status as last_reservation_status,
+
+            (coalesce(p_cnt.total, 0) > 0) as has_pending_res,
+            coalesce(p_cnt.total, 0)::int as pending_res_count
+
+        from restaurants res
+                 left join client_reservations c_res on res.id = c_res.restaurant
+                 left join pending_counts p_cnt on res.id = p_cnt.restaurant
+        where
+            p_search = ''
+           or trim(p_search) = ''
+           or res.name ilike '%' || trim(p_search) || '%'
+           or res.city ilike '%' || trim(p_search) || '%'
+        order by res.name;
+end;
+$$ language plpgsql stable security definer;
+
+grant execute on function search_restaurants(text) to authenticated;
+
+
 /**************************************************************
   Function save_reservation
  **************************************************************/

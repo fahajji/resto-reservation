@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:prbd_2526_g01/providers/client_provider.dart';
 import 'package:prbd_2526_g01/providers/security_provider.dart';
 import 'package:prbd_2526_g01/views/pages/reservation_details.dart';
+import 'package:prbd_2526_g01/views/pages/search_restaurants.dart';
 
 class HomeClientPage extends ConsumerStatefulWidget {
   const HomeClientPage({super.key});
@@ -27,7 +28,12 @@ class _HomeClientPageState extends ConsumerState<HomeClientPage> {
         actions: [
           IconButton(
             icon: const Icon(Icons.search),
-            onPressed: () {},
+            onPressed: () {Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => SearchRestaurantsPage(),
+              ),
+            );},
           ),
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -196,7 +202,14 @@ class _HomeClientPageState extends ConsumerState<HomeClientPage> {
         ),
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {},
+        onPressed: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => SearchRestaurantsPage(),
+            ),
+          );
+        },
         icon: const Icon(Icons.add),
         label: const Text('Nouvelle réservation'),
       ),

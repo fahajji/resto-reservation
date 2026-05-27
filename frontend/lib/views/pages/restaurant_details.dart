@@ -1,43 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:prbd_2526_g01/models/reservation.dart';
-import 'package:prbd_2526_g01/providers/manager_provider.dart';
 
-class ReservationDetailPage extends ConsumerStatefulWidget {
-  final int reservationId;
 
-  const ReservationDetailPage({
+class RestaurantDetailsPage extends ConsumerStatefulWidget {
+  final int restaurantId;
+
+  const RestaurantDetailsPage({
     super.key,
-    required this.reservationId,
+    required this.restaurantId,
   });
 
   @override
-  ConsumerState<ReservationDetailPage> createState() => _ReservationDetailPageState();
+  ConsumerState<RestaurantDetailsPage> createState() => _RestaurantDetailsPage();
 }
 
-class _ReservationDetailPageState extends ConsumerState<ReservationDetailPage> {
-
-  Future<bool> _showConfirmDialog(BuildContext context, String actionTitle) async {
-    return await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Confirmer l\'action'),
-        content: Text('Êtes-vous sûr de vouloir marquer cette réservation comme $actionTitle ?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Annuler'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Confirmer'),
-          ),
-        ],
-      ),
-    ) ??
-        false;
-  }
+class _RestaurantDetailsPage extends ConsumerState<RestaurantDetailsPage> {
 
   @override
   Widget build(BuildContext context) {
@@ -48,202 +26,289 @@ class _ReservationDetailPageState extends ConsumerState<ReservationDetailPage> {
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: () {},
         ),
-        title: const Text('Détails de la réservation'),
+        title: const Text('Détails du restaurant'),
+        automaticallyImplyLeading: false,
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Rafraîchir les données',
-            onPressed: () => setState(() {}),
+            onPressed: () {},
           ),
         ],
         elevation: 2,
         backgroundColor: theme.colorScheme.primary,
         foregroundColor: theme.colorScheme.onPrimary,
+        surfaceTintColor: Colors.transparent,
+        flexibleSpace: Align(
+          alignment: Alignment.topCenter,
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 2.0),
+              child: Tooltip(
+                message:
+                'Date/heure simulée utilisée pour les tests.\nCliquez pour modifier.',
+                child: Text(
+                  DateFormat('EEEE dd/MM/yyyy HH:mm', 'fr_FR')
+                      .format(simulatedTime),
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: Colors.grey[400],
+                    fontWeight: FontWeight.normal,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
-      body: FutureBuilder<Reservation?>(
-        future: ref.read(managerStateProvider.notifier).getReservation(widget.reservationId),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-
-          if (snapshot.hasError) {
-            return Center(child: Text('Erreur : ${snapshot.error}', style: const TextStyle(color: Colors.red)));
-          }
-
-          final reservation = snapshot.data;
-          if (reservation == null) {
-            return const Center(child: Text('Réservation introuvable.'));
-          }
-
-          final dateStr = DateFormat('EEEE dd MMMM yyyy', 'fr_FR').format(reservation.datetime);
-          final heureStr = DateFormat('HH:mm', 'fr_FR').format(reservation.datetime);
-
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Card(
-                  elevation: 4,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16.0),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Le Gourmet',
+                style: const TextStyle(
+                    fontSize: 24, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  const Icon(Icons.star, color: Colors.amber),
+                  const SizedBox(width: 4),
+                  Text(4.5.toStringAsFixed(1)),
+                  const SizedBox(width: 16),
+                  Text('€' * 3),
+                  const SizedBox(width: 16),
+                  const Icon(Icons.location_on, size: 16),
+                  const SizedBox(width: 4),
+                  const Text('Bruxelles'),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  const Icon(Icons.place, size: 16, color: Colors.grey),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      'Rue de la Paix 12',
+                      style: TextStyle(color: Colors.grey[600]),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Description',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              const Text('Restaurant gastronomique français'),
+              const SizedBox(height: 24),
+              const Text(
+                'Horaires',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              reservation.restaurantName ?? 'Restaurant',
-                              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                            ),
-                            _buildStatusChip(reservation.status),
-                          ],
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4.0),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const SizedBox(
+                                width: 90,
+                                child: Text(
+                                  'Lundi',
+                                  style:
+                                  TextStyle(fontWeight: FontWeight.w500),
+                                ),
+                              ),
+                              Expanded(
+                                child: Text(
+                                  '12:00 - 14:00, 19:00 - 22:00',
+                                  style: const TextStyle(
+                                      fontFamily: 'monospace'),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                        const Divider(height: 24),
-                        Row(
-                          children: [
-                            const Icon(Icons.calendar_month, color: Colors.blue),
-                            const SizedBox(width: 8),
-                            Text(dateStr, style: const TextStyle(fontSize: 16)),
-                          ],
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4.0),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const SizedBox(
+                                width: 90,
+                                child: Text(
+                                  'Mardi',
+                                  style:
+                                  TextStyle(fontWeight: FontWeight.w500),
+                                ),
+                              ),
+                              Expanded(
+                                child: Text(
+                                  '12:00 - 14:00, 19:00 - 22:00',
+                                  style: const TextStyle(
+                                      fontFamily: 'monospace'),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            const Icon(Icons.access_time, color: Colors.blue),
-                            const SizedBox(width: 8),
-                            Text(heureStr, style: const TextStyle(fontSize: 16)),
-                          ],
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4.0),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const SizedBox(
+                                width: 90,
+                                child: Text(
+                                  'Mercredi',
+                                  style:
+                                  TextStyle(fontWeight: FontWeight.w500),
+                                ),
+                              ),
+                              Expanded(
+                                child: Text(
+                                  '12:00 - 14:00, 19:00 - 22:00',
+                                  style: const TextStyle(
+                                      fontFamily: 'monospace'),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            const Icon(Icons.people, color: Colors.blue),
-                            const SizedBox(width: 8),
-                            Text('${reservation.numberOfGuests} convives', style: const TextStyle(fontSize: 16)),
-                          ],
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4.0),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const SizedBox(
+                                width: 90,
+                                child: Text(
+                                  'Jeudi',
+                                  style:
+                                  TextStyle(fontWeight: FontWeight.w500),
+                                ),
+                              ),
+                              Expanded(
+                                child: Text(
+                                  '12:00 - 14:00, 19:00 - 22:00',
+                                  style: const TextStyle(
+                                      fontFamily: 'monospace'),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
                   ),
-                ),
-                const SizedBox(height: 20),
-
-                const Text('Informations Client', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 8),
-                ListTile(
-                  leading: const CircleAvatar(child: Icon(Icons.person)),
-                  title: Text(reservation.fullName ?? 'Client inconnu'),
-                  subtitle: Text(reservation.email ?? ''),
-                ),
-                const SizedBox(height: 16),
-
-                if (reservation.specialRequests != null && reservation.specialRequests!.trim().isNotEmpty) ...[
-                  const Text('Demandes spéciales', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 8),
-                  Card(
-                    color: Colors.amber[50],
-                    child: Padding(
-                      padding: const EdgeInsets.all(16.0),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Icon(Icons.comment, color: Colors.amber),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              reservation.specialRequests!,
-                              style: const TextStyle(fontSize: 15, fontStyle: FontStyle.italic),
-                            ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4.0),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const SizedBox(
+                                width: 90,
+                                child: Text(
+                                  'Vendredi',
+                                  style:
+                                  TextStyle(fontWeight: FontWeight.w500),
+                                ),
+                              ),
+                              Expanded(
+                                child: Text(
+                                  '12:00 - 14:00, 19:00 - 23:00',
+                                  style: const TextStyle(
+                                      fontFamily: 'monospace'),
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4.0),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const SizedBox(
+                                width: 90,
+                                child: Text(
+                                  'Samedi',
+                                  style:
+                                  TextStyle(fontWeight: FontWeight.w500),
+                                ),
+                              ),
+                              Expanded(
+                                child: Text(
+                                  '19:00 - 23:00',
+                                  style: const TextStyle(
+                                      fontFamily: 'monospace'),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4.0),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const SizedBox(
+                                width: 90,
+                                child: Text(
+                                  'Dimanche',
+                                  style:
+                                  TextStyle(fontWeight: FontWeight.w500),
+                                ),
+                              ),
+                              Expanded(
+                                child: Text(
+                                  '12:00 - 14:00',
+                                  style: const TextStyle(
+                                      fontFamily: 'monospace'),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 24),
                 ],
-
-                const Divider(),
-                const SizedBox(height: 8),
-
-                if (reservation.status == 'pending') ...[
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      icon: const Icon(Icons.table_restaurant),
-                      label: const Text('Confirmer & Attribuer des tables'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.orange,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                      ),
-                      onPressed: () {
-                      },
-                    ),
+              ),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () {},
+                  icon: const Icon(Icons.add),
+                  label: const Text('Réserver'),
+                  style: ElevatedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
                   ),
-                ] else if (reservation.status == 'confirmed') ...[
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          icon: const Icon(Icons.cancel, color: Colors.red),
-                          label: const Text('Annuler', style: TextStyle(color: Colors.red)),
-                          onPressed: () async {
-                            final confirmed = await _showConfirmDialog(context, 'ANNULÉE');
-                            if (confirmed) {
-                              // TODO: Envoyer la mise à jour d'annulation au serveur
-                            }
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: ElevatedButton.icon(
-                          icon: const Icon(Icons.check),
-                          label: const Text('Terminer'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.green,
-                            foregroundColor: Colors.white,
-                          ),
-                          onPressed: () async {
-                            final confirmed = await _showConfirmDialog(context, 'TERMINÉE');
-                            if (confirmed) {
-                              // TODO: Envoyer la mise à jour de complétion au serveur
-                            }
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ],
-            ),
-          );
-        },
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
-    );
-  }
-
-  Widget _buildStatusChip(String status) {
-    Color color = Colors.grey;
-    String label = status;
-
-    switch (status) {
-      case 'pending': color = Colors.orange; label = 'En attente'; break;
-      case 'confirmed': color = Colors.green; label = 'Confirmée'; break;
-      case 'completed': color = Colors.blue; label = 'Terminée'; break;
-      case 'cancelled': color = Colors.red; label = 'Annulée'; break;
-    }
-
-    return Chip(
-      label: Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-      backgroundColor: color,
-      padding: EdgeInsets.zero,
     );
   }
 }

@@ -1,24 +1,19 @@
 import 'package:flutter/material.dart';
-import 'package:intl/date_symbol_data_local.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:prbd_2526_g01/providers/client_provider.dart';
+import 'package:prbd_2526_g01/views/pages/restaurant_details.dart';
 
-void main() async {
-  await initializeDateFormatting('fr_FR', null);
-  runApp(
-    MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
-        useMaterial3: true,
-      ),
-      home: const SearchRestaurantsMockupScreen(),
-    ),
-  );
+
+class SearchRestaurantsPage extends ConsumerStatefulWidget { const SearchRestaurantsPage({
+  super.key,
+});
+
+@override
+ConsumerState<SearchRestaurantsPage> createState() => _SearchRestaurantsPage();
 }
 
-class SearchRestaurantsMockupScreen extends StatelessWidget {
-  const SearchRestaurantsMockupScreen({super.key});
-
+class _SearchRestaurantsPage extends ConsumerState<SearchRestaurantsPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -28,7 +23,7 @@ class SearchRestaurantsMockupScreen extends StatelessWidget {
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () {},
+            onPressed: () => Navigator.of(context).pop(),
         ),
         title: const Text('Rechercher un restaurant'),
         automaticallyImplyLeading: false,
@@ -36,7 +31,7 @@ class SearchRestaurantsMockupScreen extends StatelessWidget {
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Rafraîchir les données',
-            onPressed: () {},
+            onPressed: () {ref.invalidate(clientStateProvider);},
           ),
         ],
         elevation: 2,
@@ -394,7 +389,14 @@ class SearchRestaurantsMockupScreen extends StatelessWidget {
                               ],
                             ),
                             trailing: const Icon(Icons.chevron_right),
-                            onTap: () {},
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                    builder: (context) => RestaurantDetailsPage(restaurantId: res.id)
+                                ),
+                              );
+                            },
                           ),
                         ),
                       ],
