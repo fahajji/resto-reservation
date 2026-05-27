@@ -7,19 +7,19 @@ import 'package:prbd_2526_g01/providers/manager_provider.dart';
 import 'package:prbd_2526_g01/views/pages/assign_tables.dart';
 
 
-class ReservationDetailsPage extends ConsumerStatefulWidget {
+class ReservationDetailsManagerPage extends ConsumerStatefulWidget {
   final int reservationId;
 
-  const ReservationDetailsPage({
+  const ReservationDetailsManagerPage({
     super.key,
     required this.reservationId,
   });
 
   @override
-  ConsumerState<ReservationDetailsPage> createState() => _ReservationDetailsPageState();
+  ConsumerState<ReservationDetailsManagerPage> createState() => _ReservationDetailsPageState();
 }
 
-class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsPage> {
+class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsManagerPage> {
 
   Future<bool> _showConfirmDialog(BuildContext context, String actionMessage) async {
     return await showDialog<bool>(

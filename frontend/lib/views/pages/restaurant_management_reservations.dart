@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:prbd_2526_g01/models/reservation.dart';
 import 'package:prbd_2526_g01/providers/manager_provider.dart';
-import 'package:prbd_2526_g01/views/pages/reservation_detail.dart';
+import 'package:prbd_2526_g01/views/pages/reservation_details_manager.dart';
 
 class RestaurantManagementReservationsPage extends ConsumerStatefulWidget {
   final int restaurantId;
@@ -177,7 +177,7 @@ class _RestaurantManagementReservationsPage
                             Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (context) => ReservationDetailsPage(
+                                builder: (context) => ReservationDetailsManagerPage(
                                   reservationId: res.id,
                                 ),
                               ),

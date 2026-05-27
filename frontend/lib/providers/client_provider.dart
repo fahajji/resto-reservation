@@ -19,4 +19,12 @@ class ClientStateNotifier extends AsyncNotifier<List<Reservation>> {
 
     return await ReservationApi.fetchReservations();
   }
+
+  Future<Reservation?> getReservation(int reservationId) async {
+    try {
+      return await ReservationApi.fetchReservationDetails(reservationId);
+    } catch (e) {
+      throw "Something went wrong!\nPlease try again later.";
+    }
+  }
 }

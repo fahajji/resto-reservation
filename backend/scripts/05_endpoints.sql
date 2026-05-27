@@ -418,16 +418,20 @@ grant execute on function get_reservation_tables(int) to authenticated;
 create or replace function get_restaurant_detail(p_reservation_id int)
     returns setof reservation_type as $$
 declare
-    v_manager_id int := auth.id();
+    v_user_id int := auth.id();
     v_restaurant_id int;
+    v_client_id int;
 begin
-    select r.restaurant into v_restaurant_id from reservations r where r.id = p_reservation_id;
+    select r.restaurant, r.client
+    into v_restaurant_id, v_client_id
+    from reservations r
+    where r.id = p_reservation_id;
 
-    if not exists (
+    if (v_user_id != v_client_id) and not exists (
         select 1 from restaurant_managers
-        where restaurant = v_restaurant_id and manager = v_manager_id
+        where restaurant = v_restaurant_id and manager = v_user_id
     ) then
-        raise exception 'Accès refusé : vous n''êtes pas le manager de ce restaurant.';
+        raise exception 'Accès refusé : vous n''avez pas les droits pour voir cette réservation.';
     end if;
 
     return query

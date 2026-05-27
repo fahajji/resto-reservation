@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:prbd_2526_g01/providers/client_provider.dart';
 import 'package:prbd_2526_g01/providers/security_provider.dart';
+import 'package:prbd_2526_g01/views/pages/reservation_details.dart';
 
 class HomeClientPage extends ConsumerStatefulWidget {
   const HomeClientPage({super.key});
@@ -24,6 +25,10 @@ class _HomeClientPageState extends ConsumerState<HomeClientPage> {
         title: const Text('Mes réservations'),
         automaticallyImplyLeading: false,
         actions: [
+          IconButton(
+            icon: const Icon(Icons.search),
+            onPressed: () {},
+          ),
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Rafraîchir',
@@ -131,7 +136,14 @@ class _HomeClientPageState extends ConsumerState<HomeClientPage> {
                       return Card(
                         margin: const EdgeInsets.only(bottom: 12),
                         child: InkWell(
-                          onTap: () {},
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => ReservationDetailsPage(reservationId: res.id)
+                              ),
+                            );
+                          },
                           child: Padding(
                             padding: const EdgeInsets.all(16.0),
                             child: Row(
@@ -186,7 +198,7 @@ class _HomeClientPageState extends ConsumerState<HomeClientPage> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () {},
         icon: const Icon(Icons.add),
-        label: const Text('Réserver'),
+        label: const Text('Nouvelle réservation'),
       ),
     );
   }
