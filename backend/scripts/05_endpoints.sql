@@ -27,6 +27,7 @@ create type restaurant_type as (
                                rating double precision,
                                price_range int,
                                slot_duration int,
+                               services_json json,
                                start_time time,
                                end_time time,
                                last_reservation_date timestamp,
@@ -106,12 +107,14 @@ begin
                r.rating,
                r.price_range,
                r.slot_duration,
+               null::json as services_json,
                null::time as start_time,
                null::time as end_time,
                last_res.datetime as last_reservation_date,
                last_res.status::text as last_reservation_status,
                null::boolean as has_pending_res,
                null::int as pending_res_count
+
         from restaurants r
                  left join lateral (
             select res.datetime, res.status
@@ -131,26 +134,6 @@ grant execute on function get_all_restaurants to authenticated;
 /**************************************************************
   Function search_restaurants
  **************************************************************/
-
-drop type if exists restaurant_type cascade;
-
-create type restaurant_type as (
-                                   id int,
-                                   name text,
-                                   address text,
-                                   city text,
-                                   phone text,
-                                   description text,
-                                   rating double precision,
-                                   price_range int,
-                                   slot_duration int,
-                                   start_time time,
-                                   end_time time,
-                                   last_reservation_date timestamp,
-                                   last_reservation_status text,
-                                   has_pending_res boolean,
-                                   pending_res_count int
-                               );
 
 create or replace function search_restaurants(p_search text default '')
     returns setof restaurant_type as $$
@@ -172,6 +155,19 @@ begin
                  from reservations r
                  where r.client = v_client_id and r.status = 'pending'
                  group by r.restaurant
+             ),
+             restaurant_services as (
+                 select
+                     s.restaurant,
+                     json_agg(
+                             json_build_object(
+                                     'day_of_week', s.day_of_week,
+                                     'start_time', to_char(s.start_time, 'HH24:MI'),
+                                     'end_time', to_char(s.end_time, 'HH24:MI')
+                             ) order by s.day_of_week, s.start_time
+                     ) as services_list
+                 from services s
+                 group by s.restaurant
              )
         select
             res.id,
@@ -183,8 +179,11 @@ begin
             res.rating,
             res.price_range,
             res.slot_duration,
-            (select min(s.start_time) from services s where s.restaurant = res.id) as start_time,
-            (select max(s.end_time) from services s where s.restaurant = res.id) as end_time,
+
+            coalesce(s_res.services_list, '[]'::json) as services_json,
+
+            null::time as start_time,
+            null::time as end_time,
 
             c_res.datetime as last_reservation_date,
             c_res.status as last_reservation_status,
@@ -195,6 +194,7 @@ begin
         from restaurants res
                  left join client_reservations c_res on res.id = c_res.restaurant
                  left join pending_counts p_cnt on res.id = p_cnt.restaurant
+                 left join restaurant_services s_res on res.id = s_res.restaurant
         where
             p_search = ''
            or trim(p_search) = ''
@@ -205,6 +205,92 @@ end;
 $$ language plpgsql stable security definer;
 
 grant execute on function search_restaurants(text) to authenticated;
+
+/**************************************************************
+  Function search_restaurants
+ **************************************************************/
+
+create type available_slot_type as (
+                                       slot_time time,
+                                       is_available boolean,
+                                       reason text
+                                   );
+
+create or replace function get_available_slots(
+    p_restaurant_id int,
+    p_date date,
+    p_num_guests int
+) returns setof available_slot_type as $$
+declare
+    v_client_id int := auth.id();
+    v_day_of_week int;
+    v_slot_duration interval;
+    v_rec record;
+    v_service_record record;
+    v_slot_timestamp timestamp;
+    v_has_tables boolean;
+    v_already_booked boolean;
+begin
+    select (slot_duration || ' minutes')::interval into v_slot_duration
+    from restaurants where id = p_restaurant_id;
+
+    v_day_of_week := extract(isodow from p_date);
+
+    for v_service_record in (
+        select start_time, end_time from services
+        where restaurant = p_restaurant_id and day_of_week = v_day_of_week
+    ) loop
+
+            for v_rec in (
+                select c::time as slot from generate_series(
+                                                    (p_date + v_service_record.start_time),
+                                                    (p_date + v_service_record.end_time - v_slot_duration), -- On s'arrête avant la fermeture
+                                                    v_slot_duration
+                                            ) as c
+            ) loop
+
+                    v_slot_timestamp := p_date + v_rec.slot;
+
+                    select exists (
+                        select 1 from reservations r
+                                          join services s on s.restaurant = r.restaurant
+                        where r.client = v_client_id
+                          and r.restaurant = p_restaurant_id
+                          and r.status in ('pending', 'confirmed')
+                          and r.datetime::date = p_date
+                          and v_rec.slot >= s.start_time and v_rec.slot < s.end_time
+                    ) into v_already_booked;
+
+                    if v_already_booked then
+                        return next (v_rec.slot, false, 'ALREADY_BOOKED');
+                        continue;
+                    end if;
+
+                    select exists (
+                        select 1 from tables t
+                        where t.restaurant = p_restaurant_id
+                          and t.capacity >= p_num_guests
+                          and not exists (
+                            select 1 from reservation_tables rt
+                                              join reservations res on res.id = rt.reservation
+                            where rt."table" = t.id
+                              and res.datetime = v_slot_timestamp
+                              and res.status in ('pending', 'confirmed')
+                        )
+                    ) into v_has_tables;
+
+                    if v_has_tables then
+                        return next (v_rec.slot, true, 'OK');
+                    else
+                        return next (v_rec.slot, false, 'NO_CAPACITY');
+                    end if;
+
+                end loop;
+        end loop;
+end;
+$$ language plpgsql stable security definer;
+
+grant execute on function get_available_slots(int, date, int) to authenticated;
 
 
 /**************************************************************
@@ -228,7 +314,6 @@ begin
         raise exception 'Utilisateur non connecté.';
     end if;
 
--- On prend la date de reservation et on le transforme en jour de la semaine(en chiffre).
     v_day_of_week := extract(isodow from p_datetime);
     select exists (
         select 1 from services
@@ -398,6 +483,7 @@ begin
             r.rating,
             r.price_range,
             r.slot_duration,
+            null::json as services_json,
             null::time as start_time,
             null::time as end_time,
             last_res.datetime as last_reservation_date,

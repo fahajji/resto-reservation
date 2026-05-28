@@ -102,7 +102,6 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsPage>
           ),
           ElevatedButton(
             onPressed: () {
-              // 💡 Ici tu appliqueras le changement vers ton backend/provider global si nécessaire
               Navigator.of(context).pop();
             },
             child: const Text('Valider'),
@@ -144,7 +143,6 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsPage>
         final dateStr = DateFormat('E dd/MM/yyyy', 'fr_FR').format(reservation.datetime);
         final heureStr = DateFormat('HH:mm', 'fr_FR').format(reservation.datetime);
 
-        // 💡 Booléen pour masquer les boutons si 'completed' ou 'cancelled'
         final isEditable = reservation.status != 'completed' && reservation.status != 'cancelled';
 
         return Scaffold(
@@ -175,7 +173,7 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsPage>
               child: SafeArea(
                 child: Padding(
                   padding: const EdgeInsets.only(top: 2.0),
-                  child: InkWell( // 💡 Rend le texte cliquable pour modifier le temps
+                  child: InkWell(
                     onTap: _showSimulatedTimeDialog,
                     child: Tooltip(
                       message: 'Date/heure simulée utilisée pour les tests.\nCliquez pour modifier.',
@@ -283,7 +281,6 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsPage>
                     ),
                   ),
                   const SizedBox(height: 24),
-                  // 💡 Condition : N'affiche les boutons QUE si la réservation est modifiable
                   if (isEditable)
                     Row(
                       children: [

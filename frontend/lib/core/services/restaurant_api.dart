@@ -19,4 +19,24 @@ class RestaurantApi {
       rethrow;
     }
   }
+
+  static Future<List<Restaurant>> fetchSearchRestaurants(String query) async {
+    try {
+      final response = await ApiClient.post(
+        'search_restaurants',
+        body: jsonEncode({'p_search': query}),
+      );
+
+      if (response.statusCode == 200) {
+        final List<dynamic> data = json.decode(response.body);
+        return data.map((e) => Restaurant.fromJson(e)).toList();
+      } else {
+        debugPrint("Erreur Serveur PostgREST: ${response.statusCode} -> ${response.body}");
+        throw Exception('Failed to search restaurants');
+      }
+    } catch (e) {
+      debugPrint('Erreur recherche : $e');
+      rethrow;
+    }
+  }
 }

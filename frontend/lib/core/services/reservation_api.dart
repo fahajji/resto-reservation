@@ -97,4 +97,55 @@ class ReservationApi {
       throw Exception('Failed to complete reservation');
     }
   }
+
+  static Future<bool> saveReservation({
+    required int restaurantId,
+    required DateTime dateTime,
+    required int numGuests,
+    required String? specialRequests,
+  }) async {
+    try {
+      final response = await ApiClient.post(
+        'save_reservation',
+        body: jsonEncode({
+          'p_restaurant_id': restaurantId,
+          'p_datetime': dateTime.toIso8601String(),
+          'p_num_guests': numGuests,
+          'p_special_requests': specialRequests,
+        }),
+      );
+
+      return response.statusCode == 200;
+    } catch (e) {
+      debugPrint('Erreur HTTP saveReservation : $e');
+      rethrow;
+    }
+  }
+
+  static Future<List<Map<String, dynamic>>> fetchAvailableSlots({
+    required int restaurantId,
+    required String date,
+    required int numGuests,
+  }) async {
+    try {
+      final response = await ApiClient.post(
+        'get_available_slots',
+        body: jsonEncode({
+          'p_restaurant_id': restaurantId,
+          'p_date': date,
+          'p_num_guests': numGuests,
+        }),
+      );
+
+      if (response.statusCode == 200) {
+        final List<dynamic> data = json.decode(response.body);
+        return List<Map<String, dynamic>>.from(data);
+      } else {
+        throw Exception('Erreur lors de la récupération des créneaux');
+      }
+    } catch (e) {
+      debugPrint('Erreur fetchAvailableSlots : $e');
+      rethrow;
+    }
+  }
 }
