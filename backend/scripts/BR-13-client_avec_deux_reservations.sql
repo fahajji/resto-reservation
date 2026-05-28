@@ -21,8 +21,7 @@ begin
         where r.client = new.client
           and r.id != coalesce(new.id, 0)
           and r.status in ('pending', 'confirmed', 'completed')
-          and date(r.datetime) = date(new.datetime) -- Même jour calendaire
-          -- L'ancienne réservation tombe-t-elle dans les horaires du même service ?
+          and date(r.datetime) = date(new.datetime)
           and r.datetime::time >= (select start_time from services where id = v_service_id)
           and r.datetime::time <= (select end_time from services where id = v_service_id)
     ) into v_exists;
