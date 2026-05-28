@@ -95,7 +95,6 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsPage>
           ),
           TextButton(
             onPressed: () {
-              // Optionnel : vider ou remettre par défaut
               Navigator.of(context).pop();
             },
             child: const Text('Effacer (null)'),

@@ -1,8 +1,8 @@
 import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jwt_decoder/jwt_decoder.dart';
 import 'package:prbd_2526_g01/core/services/reset_api.dart';
+import 'package:prbd_2526_g01/core/services/security_api.dart';
 import 'package:prbd_2526_g01/core/tools/params.dart';
 import 'package:prbd_2526_g01/models/security.dart';
 
@@ -63,25 +63,25 @@ class SecurityNotifier extends AsyncNotifier<String?> {
       return null;
     }
   }
-
   Future<void> signup({
     required String email,
     required String password,
     required String fullName,
     String? phone,
   }) async {
-    state = const AsyncValue.loading();
+    state = const AsyncLoading();
     try {
-      await Security.signup(
+      await SecurityApi.signup(
         email: email,
         password: password,
         fullName: fullName,
         phone: phone,
       );
       await login(email, password);
-      state = AsyncValue.data(Params.getValue('token'));
+
     } catch (e) {
-      state = AsyncValue.error("Signup failed", StackTrace.current);
+      state = AsyncError(e.toString(), StackTrace.current);
+      rethrow;
     }
   }
 
@@ -89,8 +89,7 @@ class SecurityNotifier extends AsyncNotifier<String?> {
     try {
       await ResetApi.resetDatabase();
     } catch (e) {
-      // 💡 On propage le vrai message d'erreur contenant le code HTTP et le JSON de PostgREST
-      throw e.toString().replaceAll('Exception: ', '');
+      throw "Impossible de reset la base de données.";
     }
   }
 }

@@ -17,7 +17,7 @@ begin
     where restaurant = new.restaurant
       and day_of_week = v_day_week
       and v_res_time >= start_time
-      and v_res_time < end_time;
+      and v_res_time <= end_time;
 
     if v_service_id is null then
         raise exception 'Il n''existe pas de service pour l''heure de réservation choisie';
@@ -26,15 +26,12 @@ begin
     if exists (
         select 1
         from reservations r
-                 join services s on s.restaurant = r.restaurant
         where r.client = new.client
           and r.id <> coalesce(new.id, 0)
           and r.status in ('pending', 'confirmed', 'completed')
           and date(r.datetime) = date(new.datetime)
-          and s.day_of_week = extract(isodow from r.datetime)
-          and r.datetime::time >= s.start_time
-          and r.datetime::time < s.end_time
-          and s.id = v_service_id -- C'est exactement le même service
+          and r.datetime::time >= (select start_time from services where id = v_service_id)
+          and r.datetime::time <= (select end_time from services where id = v_service_id)
     ) then
         raise exception 'un client ne peut pas avoir deux réservations pour le même service le même jour.';
     end if;

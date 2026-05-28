@@ -10,28 +10,30 @@ begin
         v_current_time := current_timestamp;
     end if;
 
-
-    if old.id is null then
+    if tg_op = 'INSERT' then
         if new.status != 'pending' then
             raise exception 'Une nouvelle réservation doit avoir le status en attente.';
         end if;
         return new;
     end if;
 
-    if (old.status in ('cancelled', 'completed')) then
-        raise exception 'Impossible de modifier une réservation terminée ou annulée.';
-    end if;
-
-    if old.status = 'confirmed' and new.status = 'pending' then
-        if old.datetime <= v_current_time then
-            raise exception 'Une réservation confirmée ne peut repasser en attente que si elle est dans le futur.';
+    if tg_op = 'UPDATE' then
+        if old.status in ('cancelled', 'completed') then
+            raise exception 'Impossible de modifier une réservation terminée ou annulée.';
         end if;
-    elsif not (
-        (old.status = 'pending' and new.status in ('confirmed', 'cancelled')) or
-        (old.status = 'confirmed' and new.status in ('completed', 'cancelled')) or
-        (old.status = new.status)
-        ) then
-        raise exception 'changement de statut non autorisée.';
+
+        if old.status = 'confirmed' and new.status = 'pending' then
+            if old.datetime <= v_current_time then
+                raise exception 'Une réservation confirmée ne peut repasser en attente que si elle est dans le futur.';
+            end if;
+
+        elsif not (
+            (old.status = 'pending' and new.status in ('confirmed', 'cancelled')) or
+            (old.status = 'confirmed' and new.status in ('completed', 'cancelled')) or
+            (old.status = new.status) -- Statut inchangé (modification d'un autre champ ex: téléphone)
+            ) then
+            raise exception 'changement de statut non autorisée.';
+        end if;
     end if;
 
     return new;

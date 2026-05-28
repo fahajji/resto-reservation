@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -5,20 +6,6 @@ import 'package:intl/intl.dart';
 import 'package:prbd_2526_g01/core/tools/validating_text_editing_controller.dart';
 import 'package:prbd_2526_g01/models/user.dart';
 import 'package:prbd_2526_g01/providers/security_provider.dart';
-
-void main() async {
-  await initializeDateFormatting('fr_FR', null);
-  runApp(
-    MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
-        useMaterial3: true,
-      ),
-      home: const SignupPage(),
-    ),
-  );
-}
 
 class SignupPage extends ConsumerStatefulWidget {
   const SignupPage({super.key});
@@ -32,7 +19,7 @@ class _SignupPageState extends ConsumerState<SignupPage> {
   late ValidatingTextEditingController _emailController;
   late ValidatingTextEditingController _passwordController;
   late ValidatingTextEditingController _confirmPasswordController;
-  late TextEditingController _phoneController; // Contrôleur standard car optionnel
+  late TextEditingController _phoneController;
 
   @override
   void initState() {
@@ -76,6 +63,9 @@ class _SignupPageState extends ConsumerState<SignupPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final simulatedTime = DateTime(2024, 12, 4, 16, 0);
+
+    final securityState = ref.watch(securityProvider);
+    final isLoading = securityState.isLoading;
 
     return Scaffold(
       appBar: AppBar(
@@ -145,6 +135,7 @@ class _SignupPageState extends ConsumerState<SignupPage> {
                     prefixIcon: const Icon(Icons.person),
                     errorText: _fullNameController.errorText,
                   ),
+                  enabled: !isLoading, // Désactivé si chargement
                 ),
                 const SizedBox(height: 16),
 
@@ -158,6 +149,7 @@ class _SignupPageState extends ConsumerState<SignupPage> {
                     errorText: _emailController.errorText,
                   ),
                   keyboardType: TextInputType.emailAddress,
+                  enabled: !isLoading,
                 ),
                 const SizedBox(height: 16),
 
@@ -171,6 +163,7 @@ class _SignupPageState extends ConsumerState<SignupPage> {
                     errorText: _passwordController.errorText,
                   ),
                   obscureText: true,
+                  enabled: !isLoading,
                 ),
                 const SizedBox(height: 16),
 
@@ -184,6 +177,7 @@ class _SignupPageState extends ConsumerState<SignupPage> {
                     errorText: _confirmPasswordController.errorText,
                   ),
                   obscureText: true,
+                  enabled: !isLoading,
                 ),
                 const SizedBox(height: 16),
 
@@ -196,20 +190,28 @@ class _SignupPageState extends ConsumerState<SignupPage> {
                     prefixIcon: Icon(Icons.phone),
                   ),
                   keyboardType: TextInputType.phone,
+                  enabled: !isLoading,
                 ),
                 const SizedBox(height: 24),
 
-                // BOUTON INSCRIPTION
                 ElevatedButton(
-                  onPressed: () => _submitForm(context),
+                  onPressed: isLoading ? null : () => _submitForm(context),
                   style: ElevatedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 16),
                   ),
-                  child: const Text('S\'inscrire'),
+                  child: isLoading
+                      ? const SizedBox(
+                    height: 20,
+                    width: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                      : const Text('S\'inscrire'),
                 ),
                 const SizedBox(height: 16),
                 TextButton(
-                  onPressed: () {
+                  onPressed: isLoading
+                      ? null
+                      : () {
                     Navigator.pushReplacementNamed(context, '/login');
                   },
                   child: const Text('Déjà un compte ? Se connecter'),
@@ -225,16 +227,26 @@ class _SignupPageState extends ConsumerState<SignupPage> {
   Future<void> _submitForm(BuildContext context) async {
     if (!await _validateForm()) return;
 
-    // Ajout du full_name et phone dans ton appel de signup
-    await ref.read(securityProvider.notifier).signup(
-      email: _emailController.text.trim(),
-      password: _passwordController.text,
-      fullName: _fullNameController.text.trim(),
-      phone: _phoneController.text.trim().isEmpty ? null : _phoneController.text.trim(),
-    );
+    try {
+      await ref.read(securityProvider.notifier).signup(
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
+        fullName: _fullNameController.text.trim(),
+        phone: _phoneController.text.trim().isEmpty ? null : _phoneController.text.trim(),
+      );
 
-    if (context.mounted) {
-      Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
+      if (context.mounted) {
+        Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceAll('Exception: ', '')),
+            backgroundColor: Colors.red.shade700,
+          ),
+        );
+      }
     }
   }
 

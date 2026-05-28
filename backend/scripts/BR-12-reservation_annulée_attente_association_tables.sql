@@ -1,22 +1,24 @@
-create or replace function check_reservation_status_change()
+create or replace function check_table_association_rules()
     returns trigger as $$
+declare
+    v_status varchar;
 begin
-    if new.status::text in ('pending', 'cancelled') then
-        if exists (
-            select 1 from reservation_tables where reservation = new.id
-        ) then
-            if new.status::text = 'pending' then
-                raise exception 'une réservation avec le statut en attente ne peut pas être associée à une table.';
-            else
-                raise exception 'une réservation avec le statut cancelled ne peut pas être associée à une table.';
-            end if;
-        end if;
+    select status into v_status from reservations where id = new.reservation;
+
+    if v_status = 'pending' then
+        raise exception 'une réservation avec le statut en attente ne peut pas être associée à une table.';
+    elsif v_status = 'cancelled' then
+        raise exception 'une réservation avec le statut annulé ne peut pas être associée à une table.';
     end if;
+
     return new;
 end;
 $$ language plpgsql;
 
-create trigger trigger_reservation_status_update
-    after update of status on reservations
+drop trigger if exists trigger_reservation_status_update on reservations;
+drop trigger if exists trigger_table_association_rules on reservation_tables;
+
+create trigger trigger_table_association_rules
+    before insert or update on reservation_tables
     for each row
-execute function check_reservation_status_change();
+execute function check_table_association_rules();

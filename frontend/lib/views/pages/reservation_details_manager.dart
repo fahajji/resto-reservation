@@ -6,7 +6,6 @@ import 'package:prbd_2526_g01/models/restaurant_table.dart';
 import 'package:prbd_2526_g01/providers/manager_provider.dart';
 import 'package:prbd_2526_g01/views/pages/assign_tables.dart';
 
-
 class ReservationDetailsManagerPage extends ConsumerStatefulWidget {
   final int reservationId;
 
@@ -20,6 +19,7 @@ class ReservationDetailsManagerPage extends ConsumerStatefulWidget {
 }
 
 class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsManagerPage> {
+  DateTime _simulatedTime = DateTime(2024, 12, 4, 16, 0);
 
   Future<bool> _showConfirmDialog(BuildContext context, String actionMessage) async {
     return await showDialog<bool>(
@@ -38,14 +38,102 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsManag
           ),
         ],
       ),
-    ) ??
-        false;
+    ) ?? false;
+  }
+
+  void _showSimulatedTimeDialog() {
+    DateTime tempTime = _simulatedTime;
+
+    showDialog(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setModalState) => AlertDialog(
+          title: const Text('Modifier le temps simulé', textAlign: TextAlign.center),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.calendar_today),
+                title: const Text('Date'),
+                subtitle: Text(DateFormat('dd/MM/yyyy').format(tempTime)),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () async {
+                  final pickedDate = await showDatePicker(
+                    context: context,
+                    initialDate: tempTime,
+                    firstDate: DateTime(2020),
+                    lastDate: DateTime(2030),
+                  );
+                  if (pickedDate != null) {
+                    setModalState(() {
+                      tempTime = DateTime(
+                        pickedDate.year,
+                        pickedDate.month,
+                        pickedDate.day,
+                        tempTime.hour,
+                        tempTime.minute,
+                      );
+                    });
+                  }
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.access_time),
+                title: const Text('Heure'),
+                subtitle: Text(DateFormat('HH:mm').format(tempTime)),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () async {
+                  final pickedTime = await showTimePicker(
+                    context: context,
+                    initialTime: TimeOfDay.fromDateTime(tempTime),
+                  );
+                  if (pickedTime != null) {
+                    setModalState(() {
+                      tempTime = DateTime(
+                        tempTime.year,
+                        tempTime.month,
+                        tempTime.day,
+                        pickedTime.hour,
+                        pickedTime.minute,
+                      );
+                    });
+                  }
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Annuler'),
+            ),
+            TextButton(
+              onPressed: () {
+                setState(() {
+                  _simulatedTime = DateTime(2024, 12, 4, 16, 0);
+                });
+                Navigator.of(context).pop();
+              },
+              child: const Text('Effacer (Reset)'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                setState(() {
+                  _simulatedTime = tempTime;
+                });
+                Navigator.of(context).pop();
+              },
+              child: const Text('Valider'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final simulatedTime = DateTime(2024, 12, 4, 16, 0);
 
     return FutureBuilder<List<dynamic>>(
       future: Future.wait([
@@ -54,9 +142,7 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsManag
       ]),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          );
+          return const Scaffold(body: Center(child: CircularProgressIndicator()));
         }
 
         if (snapshot.hasError) {
@@ -69,9 +155,7 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsManag
         final assignedTables = snapshot.data![1] as List<RestaurantTable>;
 
         if (reservation == null) {
-          return const Scaffold(
-            body: Center(child: Text('Réservation introuvable.')),
-          );
+          return const Scaffold(body: Center(child: Text('Réservation introuvable.')));
         }
 
         final dateStr = DateFormat('E dd/MM/yyyy', 'fr_FR').format(reservation.datetime);
@@ -101,14 +185,22 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsManag
               child: SafeArea(
                 child: Padding(
                   padding: const EdgeInsets.only(top: 2.0),
-                  child: Tooltip(
-                    message: 'Date/heure simulée utilisée pour les tests.\nCliquez pour modifier.',
-                    child: Text(
-                      DateFormat('EEEE dd/MM/yyyy HH:mm', 'fr_FR').format(simulatedTime),
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: Colors.grey[400],
-                        fontWeight: FontWeight.normal,
+                  child: InkWell(
+                    onTap: _showSimulatedTimeDialog,
+                    borderRadius: BorderRadius.circular(4),
+                    child: Tooltip(
+                      message: 'Date/heure simulée utilisée pour les tests.\nCliquez pour modifier.',
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 2.0),
+                        child: Text(
+                          // 💡 Utilise maintenant la vraie variable dynamique réactive !
+                          DateFormat('EEEE dd/MM/yyyy HH:mm', 'fr_FR').format(_simulatedTime),
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: Colors.grey[400],
+                            fontWeight: FontWeight.normal,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -155,7 +247,6 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsManag
                               const SizedBox(width: 8),
                               Text(
                                 'Téléphone: ${reservation.restaurantPhone ?? 'Non renseigné'}',
-                                style: TextStyle(color: null),
                               ),
                             ],
                           ),
@@ -427,16 +518,16 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsManag
         break;
     }
     return Chip(
-      label: Text(
-        label,
-        style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.bold),
-      ),
-      backgroundColor: color,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-        side: const BorderSide(color: Colors.transparent),
-      ),
-      padding: EdgeInsets.zero,
+        label: Text(
+          label,
+          style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.bold),
+        ),
+        backgroundColor: color,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: const BorderSide(color: Colors.transparent),
+        ),
+        padding: EdgeInsets.zero
     );
   }
 }

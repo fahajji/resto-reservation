@@ -37,14 +37,10 @@ create or replace function reset_users()
     returns void as
 $$
 begin
-    -- 1. On désactive temporairement le trigger pour éviter la boucle infinie
     alter table users disable trigger encrypt_pass;
 
-    -- 2. On nettoie les tables liées
     truncate table users cascade;
 
-    -- 3. On insère les utilisateurs directement avec leur mot de passe HACHÉ
-    -- en utilisant explicitement les fonctions "auth.crypt" et "auth.gen_salt" du prof
     insert into users (id, email, password, full_name, role)
     values (1, 'boverhaegen@epfc.eu', auth.crypt('Password1,', auth.gen_salt('bf')), 'Boris', 'manager'),
            (2, 'bepenelle@epfc.eu', auth.crypt('Password1,', auth.gen_salt('bf')), 'Benoît', 'manager'),
@@ -55,16 +51,13 @@ begin
            (7, 'client@epfc.eu', auth.crypt('Password1,', auth.gen_salt('bf')), 'Client', 'client'),
            (8, 'manager@epfc.eu', auth.crypt('Password1,', auth.gen_salt('bf')), 'Manager', 'manager');
 
-    -- 4. On remet la séquence des IDs à jour
     perform setval('users_id_seq', (select max(id) from users));
 
-    -- 5. On réactive le trigger pour que les futurs "signup" fonctionnent normalement
     alter table users enable trigger encrypt_pass;
 
 end;
 $$ language plpgsql security definer;
 
--- 💡 Très important pour ton bouton Flutter sur l'écran de déconnexion !
 grant execute on function reset_users() to anon;
 
 /**************************************************************
@@ -73,38 +66,25 @@ grant execute on function reset_users() to anon;
 
 create or replace function auth.encrypt_pass() returns trigger as
 $$
-declare
-    hash text;
 begin
-    -- si c'est un INSERT ou si le mot de passe a changé et 
-    -- qu'il n'est pas déjà crypté
-    if tg_op = 'INSERT' or new.password != old.password and
-                           not (new.password ~ '^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$') then
-        -- on crypte le mot de passe
-        hash = auth.crypt(new.password, auth.gen_salt('bf'));
-        update users set password = hash where users.id = new.id;
+    if tg_op = 'INSERT' or (tg_op = 'UPDATE' and new.password != old.password) then
+        if not (new.password ~ '^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$') then
+            new.password = auth.crypt(new.password, auth.gen_salt('bf'));
+        end if;
     end if;
-    return null;
+    return new;
 end
 $$ language plpgsql;
 
 drop trigger if exists encrypt_pass on users;
+
 create trigger encrypt_pass
-    -- on choisit un trigger AFTER pour permettre aux contraintes de check
-    -- de s'exécuter avant le cryptage
-    after insert or update
+    before insert or update
     on users
     for each row
 execute procedure auth.encrypt_pass();
 
-/*
- Crée les users.
-
- On doit le faire ici pour que le trigger qui hache les mots de passe soit dispo.
- */
-
-select *
-from reset_users();
+select * from reset_users();
 
 /**************************************************************
  Fonction qui permet de faire le login et retourne un jeton JWT
@@ -188,7 +168,7 @@ begin
     values (signup.email,
             signup.password,
             signup.full_name,
-            coalesce(signup.role::role_type),
+            coalesce(signup.role, 'client')::role_type,
             nullif(signup.phone, '')
            );
 end
