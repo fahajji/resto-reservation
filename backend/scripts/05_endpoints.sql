@@ -123,7 +123,8 @@ begin
         null::text as email_client
     from reservations r
     join restaurants res on r.restaurant = res.id
-    where r.client = current_user_id;
+    where r.client = current_user_id
+    order by r.datetime desc;
 end;
 $$ language plpgsql stable security definer;
 
@@ -273,13 +274,19 @@ declare
     v_rec record;
     v_service_record record;
     v_slot_timestamp timestamp;
-    v_has_tables boolean;
     v_already_booked boolean;
+    v_total_capacity int;
+    v_occupied_seats int;
+    v_has_capacity boolean;
 begin
     select (slot_duration || ' minutes')::interval into v_slot_duration
     from restaurants where id = p_restaurant_id;
 
     v_day_of_week := extract(isodow from p_date);
+
+    select coalesce(sum(t.capacity), 0) into v_total_capacity
+    from tables t
+    where t.restaurant = p_restaurant_id;
 
     for v_service_record in (
         select start_time, end_time from services
@@ -289,7 +296,7 @@ begin
             for v_rec in (
                 select c::time as slot from generate_series(
                                                     (p_date + v_service_record.start_time),
-                                                    (p_date + v_service_record.end_time - v_slot_duration), -- On s'arrête avant la fermeture
+                                                    (p_date + v_service_record.end_time - v_slot_duration),
                                                     v_slot_duration
                                             ) as c
             ) loop
@@ -298,36 +305,27 @@ begin
 
                     select exists (
                         select 1 from reservations r
-                                          join services s on s.restaurant = r.restaurant
                         where r.client = v_client_id
                           and r.restaurant = p_restaurant_id
                           and r.status in ('pending', 'confirmed')
                           and r.datetime::date = p_date
-                          and v_rec.slot >= s.start_time and v_rec.slot < s.end_time
                     ) into v_already_booked;
 
                     if v_already_booked then
-                        return next (v_rec.slot, false, 'ALREADY_BOOKED')::available_slot_type;
+                        return next (v_rec.slot, false, 'ALREADY_BOOKED'::text);
                         continue;
                     end if;
 
-                    select exists (
-                        select 1 from tables t
-                        where t.restaurant = p_restaurant_id
-                          and t.capacity >= p_num_guests
-                          and not exists (
-                            select 1 from reservation_tables rt
-                                              join reservations res on res.id = rt.reservation
-                            where rt."table" = t.id
-                              and res.datetime = v_slot_timestamp
-                              and res.status in ('pending', 'confirmed')
-                        )
-                    ) into v_has_tables;
+                    select coalesce(sum(res.number_of_guests), 0) into v_occupied_seats
+                    from reservations res
+                    where res.restaurant = p_restaurant_id
+                      and res.datetime = v_slot_timestamp
+                      and res.status in ('pending', 'confirmed');
 
-                    if v_has_tables then
-                        return next (v_rec.slot, true, 'OK')::available_slot_type;
+                    if (v_total_capacity - v_occupied_seats) >= p_num_guests then
+                        return next (v_rec.slot, true, 'OK'::text);
                     else
-                        return next (v_rec.slot, false, 'NO_CAPACITY')::available_slot_type;
+                        return next (v_rec.slot, false, 'NO_CAPACITY'::text);
                     end if;
 
                 end loop;
@@ -376,24 +374,6 @@ begin
     values (v_client_id, p_restaurant_id, p_datetime, p_num_guests, p_special_requests)
     returning id into v_reservation_id;
 
-    insert into reservation_tables (reservation, "table")
-    select v_reservation_id, t.id
-    from tables t
-    where t.restaurant = p_restaurant_id
-      and t.capacity >= p_num_guests
-      and not exists (
-        select 1 from reservation_tables rt
-                          join reservations res on res.id = rt.reservation
-        where rt."table" = t.id
-          and res.datetime = p_datetime
-          and res.status != 'cancelled'
-    )
-    limit 1;
-
-    if not found then
-        raise exception 'Aucune table n''est disponible pour % personnes à cette heure.', p_num_guests;
-    end if;
-
     return v_reservation_id;
 end;
 $$ language plpgsql security definer;
@@ -405,14 +385,24 @@ grant execute on function save_reservation to authenticated;
  **************************************************************/
 
 create or replace function edit_reservation(
-    p_id int, p_datetime timestamp, p_num_guests int, p_special_requests text default null
+    p_reservation_id int,
+    p_datetime timestamp,
+    p_num_guests int,
+    p_special_requests text default null
 ) returns void as $$
 declare
     v_restaurant_id int;
     v_day_of_week int;
     v_is_open boolean;
 begin
-    select restaurant into v_restaurant_id from reservations where restaurant = p_id;
+    select restaurant into v_restaurant_id
+    from reservations
+    where id = p_reservation_id;
+
+    if v_restaurant_id is null then
+        raise exception 'Réservation introuvable.';
+    end if;
+
     v_day_of_week := extract(isodow from p_datetime);
     select exists (
         select 1 from services
@@ -426,36 +416,17 @@ begin
         raise exception 'Le restaurant est fermé à cette heure-là.';
     end if;
 
+    delete from reservation_tables where reservation = p_reservation_id;
+
     update reservations
     set datetime = p_datetime,
         number_of_guests = p_num_guests,
         special_requests = p_special_requests,
         status = 'pending'
-    where id = p_id;
+    where id = p_reservation_id;
 
-    delete from reservation_tables where reservation = p_id;
-
-    insert into reservation_tables (reservation, "table")
-    select p_id, t.id
-    from tables t
-    where t.restaurant = v_restaurant_id
-      and t.capacity >= p_num_guests
-      and not exists (
-        select 1 from reservation_tables rt
-                          join reservations res on res.id = rt.reservation
-        where rt."table" = t.id
-          and res.id != p_id
-          and res.datetime = p_datetime
-          and res.status != 'cancelled'
-    )
-    limit 1;
-
-    if not found then
-        raise exception 'Plus de place disponible pour ce nouveau créneau/nombre de personnes.';
-    end if;
 end;
-
-$$ language plpgsql stable security definer;
+$$ language plpgsql security definer;
 
 grant execute on function edit_reservation to authenticated;
 

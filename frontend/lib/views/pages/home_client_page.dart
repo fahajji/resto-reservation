@@ -16,7 +16,7 @@ class HomeClientPage extends ConsumerStatefulWidget {
 }
 
 class _HomeClientPageState extends ConsumerState<HomeClientPage> {
-  String _selectedFilter = 'all';
+  String _selectedFilter = 'pending';
 
   @override
   Widget build(BuildContext context) {

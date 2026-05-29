@@ -63,14 +63,10 @@ class ClientStateNotifier extends AsyncNotifier<List<Reservation>> {
         numGuests: numGuests,
         specialRequests: specialRequests.isEmpty ? null : specialRequests,
       );
-
-      if (success) {
-        return true;
-      }
-      return false;
+      return success;
     } catch (e) {
       debugPrint('Erreur Provider saveReservation : $e');
-      return false;
+      rethrow;
     }
   }
 
@@ -88,6 +84,30 @@ class ClientStateNotifier extends AsyncNotifier<List<Reservation>> {
     );
 
     return response;
+  }
+
+  Future<bool> updateReservation({
+    required int reservationId,
+    required DateTime dateTime,
+    required int numGuests,
+    required String specialRequests,
+  }) async {
+    try {
+      final success = await ReservationApi.editReservation(
+        reservationId: reservationId,
+        dateTime: dateTime,
+        numGuests: numGuests,
+        specialRequests: specialRequests.isEmpty ? null : specialRequests,
+      );
+
+      if (success) {
+        ref.invalidateSelf();
+      }
+      return success;
+    } catch (e) {
+      debugPrint('Erreur Provider updateReservation : $e');
+      rethrow;
+    }
   }
 
 }

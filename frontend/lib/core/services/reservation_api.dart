@@ -20,7 +20,8 @@ class ReservationApi {
     }
   }
 
-  static Future<List<Reservation>> fetchManagementReservations(int restaurantId) async {
+  static Future<List<Reservation>> fetchManagementReservations(
+      int restaurantId) async {
     try {
       final response = await ApiClient.post(
         'get_restaurant_management_reservations',
@@ -31,11 +32,13 @@ class ReservationApi {
         final List<dynamic> data = json.decode(response.body);
         return data.map((e) => Reservation.fromJson(e)).toList();
       } else {
-        debugPrint('Erreur HTTP : ${response.statusCode} | Contenu : ${response.body}');
+        debugPrint('Erreur HTTP : ${response.statusCode} | Contenu : ${response
+            .body}');
         throw Exception('Failed to get reservations');
       }
     } catch (e, st) {
-      debugPrint('Erreur dans ReservationApi.fetchManagementReservations : $e\n$st');
+      debugPrint(
+          'Erreur dans ReservationApi.fetchManagementReservations : $e\n$st');
       rethrow;
     }
   }
@@ -54,11 +57,13 @@ class ReservationApi {
 
         return Reservation.fromJson(data.first);
       } else {
-        debugPrint('Erreur HTTP : ${response.statusCode} | Contenu : ${response.body}');
+        debugPrint('Erreur HTTP : ${response.statusCode} | Contenu : ${response
+            .body}');
         throw Exception('Failed to get reservation');
       }
     } catch (e, st) {
-      debugPrint('Erreur dans ReservationApi.fetchReservationDetails : $e\n$st');
+      debugPrint(
+          'Erreur dans ReservationApi.fetchReservationDetails : $e\n$st');
       rethrow;
     }
   }
@@ -98,30 +103,6 @@ class ReservationApi {
     }
   }
 
-  static Future<bool> saveReservation({
-    required int restaurantId,
-    required DateTime dateTime,
-    required int numGuests,
-    required String? specialRequests,
-  }) async {
-    try {
-      final response = await ApiClient.post(
-        'save_reservation',
-        body: jsonEncode({
-          'p_restaurant_id': restaurantId,
-          'p_datetime': dateTime.toIso8601String(),
-          'p_num_guests': numGuests,
-          'p_special_requests': specialRequests,
-        }),
-      );
-
-      return response.statusCode == 200;
-    } catch (e) {
-      debugPrint('Erreur HTTP saveReservation : $e');
-      rethrow;
-    }
-  }
-
   static Future<List<Map<String, dynamic>>> fetchAvailableSlots({
     required int restaurantId,
     required String date,
@@ -141,13 +122,73 @@ class ReservationApi {
         final List<dynamic> data = json.decode(response.body);
         return List<Map<String, dynamic>>.from(data);
       } else {
-        print("STATUS CODE: ${response.statusCode}");
-        print("RESPONSE BODY: ${response.body}");
         throw Exception('Erreur lors de la récupération des créneaux');
-
       }
     } catch (e) {
       debugPrint('Erreur fetchAvailableSlots : $e');
+      rethrow;
+    }
+  }
+
+  static Future<bool> saveReservation({
+    required int restaurantId,
+    required DateTime dateTime,
+    required int numGuests,
+    required String? specialRequests,
+  }) async {
+    try {
+      final response = await ApiClient.post(
+        'save_reservation',
+        body: jsonEncode({
+          'p_restaurant_id': restaurantId,
+          'p_datetime': dateTime.toIso8601String(),
+          'p_num_guests': numGuests,
+          'p_special_requests': specialRequests,
+        }),
+      );
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        return true;
+      } else {
+        final Map<String, dynamic> errorBody = jsonDecode(response.body);
+        final String serverMessage = errorBody['message'] ??
+            'Erreur serveur indéterminée';
+        throw Exception(serverMessage);
+      }
+    } catch (e) {
+      debugPrint('Erreur HTTP saveReservation : $e');
+      rethrow;
+    }
+  }
+
+  static Future<bool> editReservation({
+    required int reservationId,
+    required DateTime dateTime,
+    required int numGuests,
+    required String? specialRequests,
+  }) async {
+    try {
+      final response = await ApiClient.post(
+        'edit_reservation',
+        body: jsonEncode({
+          'p_reservation_id': reservationId,
+          'p_datetime': dateTime.toIso8601String(),
+          'p_num_guests': numGuests,
+          'p_special_requests': specialRequests,
+        }),
+      );
+
+      if (response.statusCode == 200 || response.statusCode == 201 ||
+          response.statusCode == 204) {
+        return true;
+      } else {
+        final Map<String, dynamic> errorBody = jsonDecode(response.body);
+        final String serverMessage = errorBody['message'] ??
+            'Erreur lors de la modification';
+        throw Exception(serverMessage);
+      }
+    } catch (e) {
+      debugPrint('Erreur HTTP updateReservation : $e');
       rethrow;
     }
   }

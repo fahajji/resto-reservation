@@ -115,7 +115,7 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
   }
 
   Future<void> _submitReservation() async {
-    if (_selectedSlot == null || _isSlotOverbooked) return;
+    if (_selectedSlot == null) return;
 
     final timeParts = _selectedSlot!.split(':');
     final finalDateTime = DateTime(
@@ -142,12 +142,13 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
           ),
         );
         ref.invalidate(clientStateProvider);
-        Navigator.of(context).pushNamedAndRemoveUntil('/my_reservations', (route) => false);
+        Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false);
       }
     } catch (e) {
       if (mounted) {
+        String cleanMessage = e.toString().replaceAll('Exception: ', '');
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erreur : $e'), backgroundColor: Colors.red),
+          SnackBar(content: Text(cleanMessage), backgroundColor: Colors.red),
         );
       }
     }
@@ -261,12 +262,14 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
                     final slots = snapshot.data ?? [];
 
                     if (slots.isEmpty) {
-                      return _buildAlertBox('Le restaurant est fermé ce jour-là.', Colors.orange);
-                    }
+                      final int dayOfWeek = _selectedDate.weekday;
+                      final hasServices = widget.restaurant.services.any((s) => s.dayOfWeek == dayOfWeek);
 
-                    final bool isAlreadyBooked = slots.every((s) => s['reason'] == 'ALREADY_BOOKED');
-                    if (isAlreadyBooked) {
-                      return _buildAlertBox('Vous avez déjà une réservation couvrant tous les services de ce jour.', Colors.blue);
+                      if (!hasServices) {
+                        return _buildAlertBox('Le restaurant est fermé ce jour-là.', Colors.orange);
+                      } else {
+                        return _buildAlertBox('Vous avez déjà une réservation couvrant tous les services de ce jour.', Colors.blue);
+                      }
                     }
 
                     bool currentSlotIsOverbooked = false;
@@ -373,7 +376,7 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
                 const SizedBox(height: 32),
 
                 ElevatedButton.icon(
-                  onPressed: (_selectedSlot == null || _isSlotOverbooked) ? null : _submitReservation,
+                  onPressed: (_selectedSlot == null) ? null : _submitReservation,
                   style: ElevatedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     backgroundColor: theme.colorScheme.primary,

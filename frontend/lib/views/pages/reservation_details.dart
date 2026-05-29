@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:prbd_2526_g01/models/reservation.dart';
 import 'package:prbd_2526_g01/providers/client_provider.dart';
+import 'package:prbd_2526_g01/providers/simulated_time_provider.dart';
+import 'package:prbd_2526_g01/views/pages/reservation_edit.dart';
 import 'package:prbd_2526_g01/views/widgets/simulated_time_banner.dart';
 
 class ReservationDetailsPage extends ConsumerStatefulWidget {
@@ -114,6 +116,7 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsPage>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final globalSimulatedTime = ref.watch(referenceTimeProvider);
 
     return FutureBuilder<Reservation?>(
       future: _reservationFuture,
@@ -143,7 +146,10 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsPage>
         final dateStr = DateFormat('E dd/MM/yyyy', 'fr_FR').format(reservation.datetime);
         final heureStr = DateFormat('HH:mm', 'fr_FR').format(reservation.datetime);
 
-        final isEditable = reservation.status != 'completed' && reservation.status != 'cancelled';
+        // 💡 Une réservation n'est éditable que si elle n'est ni complétée, ni annulée, ET que sa date n'est pas passée par rapport au temps simulé
+        final isEditable = reservation.status != 'completed' &&
+            reservation.status != 'cancelled' &&
+            reservation.datetime.isAfter(globalSimulatedTime);
 
         return Scaffold(
           appBar: AppBar(
@@ -252,7 +258,7 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsPage>
                               const Icon(Icons.info, size: 20),
                               const SizedBox(width: 8),
                               const Text('Statut: '),
-                              _buildStatusChip(reservation.status), // 💡 Conservé uniquement le dynamique !
+                              _buildStatusChip(reservation.status),
                             ],
                           ),
                           if (reservation.specialRequests != null && reservation.specialRequests!.trim().isNotEmpty) ...[
@@ -268,26 +274,67 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsPage>
                     ),
                   ),
                   const SizedBox(height: 24),
-                  if (isEditable)
-                    Row(
-                      children: [
-                        Expanded(
-                          child: ElevatedButton.icon(
-                            onPressed: () {},
-                            icon: const Icon(Icons.edit),
-                            label: const Text('Modifier'),
-                          ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: !isEditable ? null : () async {
+                            try {
+                              showDialog(
+                                context: context,
+                                barrierDismissible: false,
+                                builder: (context) => const Center(child: CircularProgressIndicator()),
+                              );
+
+                              final restaurant = await ref.read(clientStateProvider.notifier)
+                                  .getRestaurantById(reservation.restaurant);
+
+                              if (context.mounted) {
+                                Navigator.pop(context);
+
+                                if (restaurant != null) {
+                                  await Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) => ReservationEditPage(
+                                        restaurant: restaurant,
+                                        reservation: reservation,
+                                      ),
+                                    ),
+                                  );
+
+                                  setState(() {
+                                    _loadReservation();
+                                  });
+                                } else {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(content: Text('Impossible de récupérer les données du restaurant.')),
+                                  );
+                                }
+                              }
+                            } catch (e) {
+                              if (context.mounted) {
+                                Navigator.pop(context);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text('Erreur : $e'), backgroundColor: Colors.red),
+                                );
+                              }
+                            }
+                          },
+                          icon: const Icon(Icons.edit),
+                          label: const Text('Modifier'),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: () {},
-                            icon: const Icon(Icons.cancel),
-                            label: const Text('Annuler'),
-                          ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: !isEditable ? null : () {}, // Grise aussi le bouton annuler au besoin
+                          icon: const Icon(Icons.cancel),
+                          label: const Text('Annuler'),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
