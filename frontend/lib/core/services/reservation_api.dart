@@ -141,7 +141,10 @@ class ReservationApi {
         final List<dynamic> data = json.decode(response.body);
         return List<Map<String, dynamic>>.from(data);
       } else {
+        print("STATUS CODE: ${response.statusCode}");
+        print("RESPONSE BODY: ${response.body}");
         throw Exception('Erreur lors de la récupération des créneaux');
+
       }
     } catch (e) {
       debugPrint('Erreur fetchAvailableSlots : $e');

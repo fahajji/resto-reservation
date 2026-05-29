@@ -4,6 +4,8 @@ import 'package:intl/intl.dart';
 import 'package:prbd_2526_g01/models/reservation.dart';
 import 'package:prbd_2526_g01/providers/manager_provider.dart';
 import 'package:prbd_2526_g01/views/pages/reservation_details_manager.dart';
+import 'package:prbd_2526_g01/views/widgets/simulated_time_banner.dart';
+
 
 class RestaurantManagementReservationsPage extends ConsumerStatefulWidget {
   final int restaurantId;
@@ -51,22 +53,12 @@ class _RestaurantManagementReservationsPage
         backgroundColor: theme.colorScheme.primary,
         foregroundColor: theme.colorScheme.onPrimary,
         surfaceTintColor: Colors.transparent,
-        flexibleSpace: Align(
+        flexibleSpace: const Align(
           alignment: Alignment.topCenter,
           child: SafeArea(
             child: Padding(
-              padding: const EdgeInsets.only(top: 2.0),
-              child: Tooltip(
-                message: 'Date/heure simulée utilisée pour les tests.\nCliquez pour modifier.',
-                child: Text(
-                  DateFormat('EEEE dd/MM/yyyy HH:mm', 'fr_FR').format(simulatedTime),
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: Colors.grey[400],
-                    fontWeight: FontWeight.normal,
-                  ),
-                ),
-              ),
+              padding: EdgeInsets.only(top: 2.0),
+              child: SimulatedTimeBanner(),
             ),
           ),
         ),

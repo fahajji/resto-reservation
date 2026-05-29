@@ -47,6 +47,51 @@ create type table_type as (
 
 
 
+
+/**************************************************************
+  Function get_simulated_time()
+ **************************************************************/
+
+create or replace function get_simulated_time()
+    returns timestamp
+    set search_path from current as
+$$
+declare
+    v_time timestamp;
+begin
+    select simulated_time into v_time
+    from system_time
+    limit 1;
+
+    return v_time;
+end;
+$$ language plpgsql security definer;
+
+grant execute on function get_simulated_time() to anon, authenticated;
+
+
+/**************************************************************
+  Function set_simulated_time()
+ **************************************************************/
+
+create or replace function set_simulated_time(new_time timestamp)
+    returns void
+    set search_path from current as
+$$
+begin
+    delete from system_time;
+
+    if new_time is not null then
+        insert into system_time (simulated_time)
+        values (new_time);
+    end if;
+end;
+$$ language plpgsql security definer;
+
+grant execute on function set_simulated_time(timestamp) to anon, authenticated;
+
+
+
 /**************************************************************
   Function get_my_reservations
  **************************************************************/
@@ -207,7 +252,7 @@ $$ language plpgsql stable security definer;
 grant execute on function search_restaurants(text) to authenticated;
 
 /**************************************************************
-  Function search_restaurants
+  Function get_available_slots
  **************************************************************/
 
 create type available_slot_type as (
@@ -262,7 +307,7 @@ begin
                     ) into v_already_booked;
 
                     if v_already_booked then
-                        return next (v_rec.slot, false, 'ALREADY_BOOKED');
+                        return next (v_rec.slot, false, 'ALREADY_BOOKED')::available_slot_type;
                         continue;
                     end if;
 
@@ -280,9 +325,9 @@ begin
                     ) into v_has_tables;
 
                     if v_has_tables then
-                        return next (v_rec.slot, true, 'OK');
+                        return next (v_rec.slot, true, 'OK')::available_slot_type;
                     else
-                        return next (v_rec.slot, false, 'NO_CAPACITY');
+                        return next (v_rec.slot, false, 'NO_CAPACITY')::available_slot_type;
                     end if;
 
                 end loop;

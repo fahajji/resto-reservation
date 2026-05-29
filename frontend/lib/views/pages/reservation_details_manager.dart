@@ -5,6 +5,8 @@ import 'package:prbd_2526_g01/models/reservation.dart';
 import 'package:prbd_2526_g01/models/restaurant_table.dart';
 import 'package:prbd_2526_g01/providers/manager_provider.dart';
 import 'package:prbd_2526_g01/views/pages/assign_tables.dart';
+import 'package:prbd_2526_g01/views/widgets/simulated_time_banner.dart';
+
 
 class ReservationDetailsManagerPage extends ConsumerStatefulWidget {
   final int reservationId;
@@ -180,30 +182,12 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsManag
             backgroundColor: theme.colorScheme.primary,
             foregroundColor: theme.colorScheme.onPrimary,
             surfaceTintColor: Colors.transparent,
-            flexibleSpace: Align(
+            flexibleSpace: const Align(
               alignment: Alignment.topCenter,
               child: SafeArea(
                 child: Padding(
-                  padding: const EdgeInsets.only(top: 2.0),
-                  child: InkWell(
-                    onTap: _showSimulatedTimeDialog,
-                    borderRadius: BorderRadius.circular(4),
-                    child: Tooltip(
-                      message: 'Date/heure simulée utilisée pour les tests.\nCliquez pour modifier.',
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 2.0),
-                        child: Text(
-                          // 💡 Utilise maintenant la vraie variable dynamique réactive !
-                          DateFormat('EEEE dd/MM/yyyy HH:mm', 'fr_FR').format(_simulatedTime),
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: Colors.grey[400],
-                            fontWeight: FontWeight.normal,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+                  padding: EdgeInsets.only(top: 2.0),
+                  child: SimulatedTimeBanner(),
                 ),
               ),
             ),

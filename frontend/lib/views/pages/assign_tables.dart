@@ -4,6 +4,8 @@ import 'package:intl/intl.dart';
 import 'package:prbd_2526_g01/models/reservation.dart';
 import 'package:prbd_2526_g01/models/restaurant_table.dart';
 import 'package:prbd_2526_g01/providers/manager_provider.dart';
+import 'package:prbd_2526_g01/views/widgets/simulated_time_banner.dart';
+
 
 class AssignTablesPage extends ConsumerStatefulWidget {
   final int reservationId;
@@ -105,15 +107,12 @@ class _AssignTablesPageState extends ConsumerState<AssignTablesPage> {
             backgroundColor: theme.colorScheme.primary,
             foregroundColor: theme.colorScheme.onPrimary,
             surfaceTintColor: Colors.transparent,
-            flexibleSpace: Align(
+            flexibleSpace: const Align(
               alignment: Alignment.topCenter,
               child: SafeArea(
                 child: Padding(
-                  padding: const EdgeInsets.only(top: 2.0),
-                  child: Text(
-                    DateFormat('EEEE dd/MM/yyyy HH:mm', 'fr_FR').format(simulatedTime),
-                    style: TextStyle(fontSize: 10, color: Colors.grey[400]),
-                  ),
+                  padding: EdgeInsets.only(top: 2.0),
+                  child: SimulatedTimeBanner(),
                 ),
               ),
             ),

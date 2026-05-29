@@ -1,30 +1,32 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:prbd_2526_g01/core/services/time_api.dart';
+import 'package:prbd_2526_g01/core/services/simulated_time_api.dart';
 
-final simulatedTimeProvider = NotifierProvider<SimulatedTimeNotifier, DateTime?>(() {
+final simulatedTimeProvider = AsyncNotifierProvider<SimulatedTimeNotifier, DateTime?>(() {
   return SimulatedTimeNotifier();
 });
 
-class SimulatedTimeNotifier extends Notifier<DateTime?> {
+class SimulatedTimeNotifier extends AsyncNotifier<DateTime?> {
   @override
-  DateTime? build() {
-    _loadFromDatabase();
-    return null;
-  }
-
-  Future<void> _loadFromDatabase() async {
-    final dbTime = await TimeApi.getSimulatedTime();
-    state = dbTime;
+  Future<DateTime?> build() async {
+    return await TimeApi.getSimulatedTime();
   }
 
   Future<void> changeTime(DateTime? newTime) async {
-    await TimeApi.setSimulatedTime(newTime);
-    state = newTime;
+    state = const AsyncValue.loading();
+
+    try {
+      await TimeApi.setSimulatedTime(newTime);
+      state = AsyncValue.data(newTime);
+    } catch (err, stack) {
+      state = AsyncValue.error(err, stack);
+    }
   }
 }
 
 final referenceTimeProvider = Provider<DateTime>((ref) {
-  final simulatedTime = ref.watch(simulatedTimeProvider);
+  final simulatedTimeAsync = ref.watch(simulatedTimeProvider);
+
+  final DateTime? simulatedTime = simulatedTimeAsync.value;
 
   return simulatedTime ?? DateTime.now();
 });

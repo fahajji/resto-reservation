@@ -5,6 +5,8 @@ import 'package:prbd_2526_g01/providers/client_provider.dart';
 import 'package:prbd_2526_g01/providers/security_provider.dart';
 import 'package:prbd_2526_g01/views/pages/reservation_details.dart';
 import 'package:prbd_2526_g01/views/pages/search_restaurants.dart';
+import 'package:prbd_2526_g01/views/widgets/simulated_time_banner.dart';
+
 
 class HomeClientPage extends ConsumerStatefulWidget {
   const HomeClientPage({super.key});
@@ -51,6 +53,15 @@ class _HomeClientPageState extends ConsumerState<HomeClientPage> {
         elevation: 2,
         backgroundColor: theme.colorScheme.primary,
         foregroundColor: theme.colorScheme.onPrimary,
+        flexibleSpace: const Align(
+          alignment: Alignment.topCenter,
+          child: SafeArea(
+            child: Padding(
+              padding: EdgeInsets.only(top: 2.0),
+              child: SimulatedTimeBanner(),
+            ),
+          ),
+        ),
       ),
       body: SafeArea(
         child: Column(

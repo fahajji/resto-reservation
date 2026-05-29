@@ -4,9 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:prbd_2526_g01/models/restaurant.dart';
 import 'package:prbd_2526_g01/providers/client_provider.dart';
+import 'package:prbd_2526_g01/providers/simulated_time_provider.dart';
+import 'package:prbd_2526_g01/views/widgets/simulated_time_banner.dart';
 
 class ReservationFormPage extends ConsumerStatefulWidget {
-  final Restaurant restaurant; 
+  final Restaurant restaurant;
 
   const ReservationFormPage({
     super.key,
@@ -24,22 +26,18 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
   late DateTime _selectedDate;
   int _numGuests = 2;
   String? _selectedSlot;
+  bool _isSlotOverbooked = false;
 
-  List<Map<String, dynamic>> _availableSlots = [];
-  bool _isLoadingSlots = false;
-  bool _isClosedThisDay = false;
-  bool _isAlreadyBookedThisDay = false;
-  bool _isOverbooking = false;
-
+  late Future<List<Map<String, dynamic>>> _slotsFuture;
   Timer? _debounceTimer;
-
-  final DateTime _simulatedTime = DateTime(2024, 12, 4, 16, 0);
 
   @override
   void initState() {
     super.initState();
-    _selectedDate = DateTime(_simulatedTime.year, _simulatedTime.month, _simulatedTime.day);
-    _checkSlots();
+    final globalSimulatedTime = ref.read(referenceTimeProvider);
+    _selectedDate = DateTime(globalSimulatedTime.year, globalSimulatedTime.month, globalSimulatedTime.day);
+
+    _refreshSlots();
   }
 
   @override
@@ -49,50 +47,37 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
     super.dispose();
   }
 
-  Future<void> _checkSlots() async {
+  void _refreshSlots({bool keepSelectedSlot = false}) {
     setState(() {
-      _isLoadingSlots = true;
-      _isOverbooking = false;
-    });
-
-    try {
-      final slots = await ref.read(clientStateProvider.notifier).loadAvailableSlots(
+      if (!keepSelectedSlot) {
+        _selectedSlot = null;
+        _isSlotOverbooked = false;
+      }
+      _slotsFuture = ref.read(clientStateProvider.notifier).loadAvailableSlots(
         restaurantId: widget.restaurant.id,
         date: _selectedDate,
         numGuests: _numGuests,
       );
+    });
+  }
 
+  Future<void> _selectDateViaCalendar(BuildContext context) async {
+    final globalSimulatedTime = ref.read(referenceTimeProvider);
+    final minDate = DateTime(globalSimulatedTime.year, globalSimulatedTime.month, globalSimulatedTime.day);
+
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate.isBefore(minDate) ? minDate : _selectedDate,
+      firstDate: minDate,
+      lastDate: DateTime(globalSimulatedTime.year + 2),
+      locale: const Locale('fr', 'FR'),
+    );
+
+    if (picked != null && picked != _selectedDate) {
       setState(() {
-        _availableSlots = slots;
-
-        if (_availableSlots.isEmpty) {
-          _isClosedThisDay = true;
-          _isAlreadyBookedThisDay = false;
-          _selectedSlot = null;
-        } else {
-          _isClosedThisDay = false;
-
-          _isAlreadyBookedThisDay = _availableSlots.every((s) => s['reason'] == 'ALREADY_BOOKED');
-
-          final firstFreeSlot = _availableSlots.firstWhere(
-                (s) => s['is_available'] == true,
-            orElse: () => {},
-          );
-
-          if (firstFreeSlot.isNotEmpty) {
-            _selectedSlot = firstFreeSlot['slot_time'] as String;
-          } else {
-            _selectedSlot = null;
-            if (!_isAlreadyBookedThisDay) _isOverbooking = true;
-          }
-        }
+        _selectedDate = DateTime(picked.year, picked.month, picked.day);
       });
-    } catch (e) {
-      debugPrint('Erreur lors du chargement des créneaux: $e');
-    } finally {
-      setState(() {
-        _isLoadingSlots = false;
-      });
+      _refreshSlots();
     }
   }
 
@@ -105,25 +90,32 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
     });
 
     _debounceTimer?.cancel();
-    _debounceTimer = Timer(const Duration(milliseconds: 800), () {
-      _checkSlots();
+    _debounceTimer = Timer(const Duration(milliseconds: 400), () {
+      _refreshSlots(keepSelectedSlot: true);
     });
   }
 
   void _changeDay(int days) {
+    final globalSimulatedTime = ref.read(referenceTimeProvider);
+    final minDate = DateTime(globalSimulatedTime.year, globalSimulatedTime.month, globalSimulatedTime.day);
+    final newDate = _selectedDate.add(Duration(days: days));
+
+    if (newDate.isBefore(minDate)) return;
+
     setState(() {
-      _selectedDate = _selectedDate.add(Duration(days: days));
+      _selectedDate = newDate;
     });
-    _checkSlots();
+    _refreshSlots();
+  }
+
+  bool _isMinDate() {
+    final globalSimulatedTime = ref.read(referenceTimeProvider);
+    final minDate = DateTime(globalSimulatedTime.year, globalSimulatedTime.month, globalSimulatedTime.day);
+    return !_selectedDate.isAfter(minDate);
   }
 
   Future<void> _submitReservation() async {
-    if (_selectedSlot == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Veuillez sélectionner un créneau horaire.')),
-      );
-      return;
-    }
+    if (_selectedSlot == null || _isSlotOverbooked) return;
 
     final timeParts = _selectedSlot!.split(':');
     final finalDateTime = DateTime(
@@ -149,9 +141,8 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
             backgroundColor: Colors.green,
           ),
         );
-
         ref.invalidate(clientStateProvider);
-        Navigator.of(context).pop();
+        Navigator.of(context).pushNamedAndRemoveUntil('/my_reservations', (route) => false);
       }
     } catch (e) {
       if (mounted) {
@@ -177,21 +168,18 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Rafraîchir les données',
-            onPressed: _checkSlots,
+            onPressed: () => _refreshSlots(keepSelectedSlot: true),
           ),
         ],
         elevation: 2,
         backgroundColor: theme.colorScheme.primary,
         foregroundColor: theme.colorScheme.onPrimary,
-        flexibleSpace: Align(
+        flexibleSpace: const Align(
           alignment: Alignment.topCenter,
           child: SafeArea(
             child: Padding(
-              padding: const EdgeInsets.only(top: 2.0),
-              child: Text(
-                DateFormat('EEEE dd/MM/yyyy HH:mm', 'fr_FR').format(_simulatedTime),
-                style: TextStyle(fontSize: 10, color: Colors.grey[400]),
-              ),
+              padding: EdgeInsets.only(top: 2.0),
+              child: SimulatedTimeBanner(),
             ),
           ),
         ),
@@ -213,28 +201,35 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
                 Row(
                   children: [
                     Expanded(
-                      child: Row(
-                        children: [
-                          const Icon(Icons.calendar_today, color: Colors.black54),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text('Date', style: TextStyle(fontWeight: FontWeight.w500)),
-                                Text(
-                                  DateFormat('EEEE d/MM/yyyy', 'fr_FR').format(_selectedDate),
-                                  style: theme.textTheme.bodySmall,
+                      child: InkWell(
+                        onTap: () => _selectDateViaCalendar(context),
+                        borderRadius: BorderRadius.circular(8),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4.0),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.calendar_today, color: Colors.black54),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text('Date', style: TextStyle(fontWeight: FontWeight.w500)),
+                                    Text(
+                                      DateFormat('EEEE d/MM/yyyy', 'fr_FR').format(_selectedDate),
+                                      style: theme.textTheme.bodySmall,
+                                    ),
+                                  ],
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                     ),
                     IconButton(
                       icon: const Icon(Icons.remove),
-                      onPressed: () => _changeDay(-1),
+                      onPressed: _isMinDate() ? null : () => _changeDay(-1),
                     ),
                     IconButton(
                       icon: const Icon(Icons.add),
@@ -244,62 +239,104 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
                 ),
                 const Divider(height: 32),
 
-                if (_isClosedThisDay)
-                  _buildAlertBox('Le restaurant est fermé ce jour-là.', Colors.orange)
-                else if (_isAlreadyBookedThisDay)
-                  _buildAlertBox('Vous avez déjà une réservation couvrant tous les services de ce jour.', Colors.blue),
-
-                const SizedBox(height: 16),
-                const Text(
-                  'Créneaux disponibles',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 12),
-
-                if (_isLoadingSlots)
-                  const Center(child: Padding(padding: EdgeInsets.all(8.0), child: CircularProgressIndicator()))
-                else if (_availableSlots.isEmpty || _isAlreadyBookedThisDay)
-                  Text('Aucun créneau disponible pour cette journée.', style: TextStyle(color: Colors.grey[600], fontSize: 13))
-                else
-                  Wrap(
-                    spacing: 8.0,
-                    runSpacing: 8.0,
-                    children: _availableSlots.map((slot) {
-                      final String timeLabel = (slot['slot_time'] as String).substring(0, 5);
-                      final bool isAvailable = slot['is_available'] as bool;
-                      final bool isSelected = _selectedSlot == slot['slot_time'];
-
-                      return InkWell(
-                        onTap: isAvailable ? () => setState(() => _selectedSlot = slot['slot_time']) : null,
-                        borderRadius: BorderRadius.circular(16),
-                        child: Container(
-                          width: 80,
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? theme.colorScheme.primary
-                                : (!isAvailable ? Colors.grey[200] : theme.colorScheme.surface),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: isSelected ? theme.colorScheme.primary : theme.colorScheme.outline.withOpacity(0.5),
-                            ),
-                          ),
-                          child: Center(
-                            child: Text(
-                              timeLabel,
-                              style: TextStyle(
-                                color: isSelected
-                                    ? Colors.white
-                                    : (!isAvailable ? Colors.grey[400] : theme.colorScheme.onSurface),
-                                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                                decoration: !isAvailable ? TextDecoration.lineThrough : null,
-                              ),
-                            ),
-                          ),
+                FutureBuilder<List<Map<String, dynamic>>>(
+                  future: _slotsFuture,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(24.0),
+                          child: CircularProgressIndicator(),
                         ),
                       );
-                    }).toList(),
-                  ),
+                    }
+
+                    if (snapshot.hasError) {
+                      return Text(
+                        'Erreur de chargement des créneaux',
+                        style: TextStyle(color: theme.colorScheme.error),
+                      );
+                    }
+
+                    final slots = snapshot.data ?? [];
+
+                    if (slots.isEmpty) {
+                      return _buildAlertBox('Le restaurant est fermé ce jour-là.', Colors.orange);
+                    }
+
+                    final bool isAlreadyBooked = slots.every((s) => s['reason'] == 'ALREADY_BOOKED');
+                    if (isAlreadyBooked) {
+                      return _buildAlertBox('Vous avez déjà une réservation couvrant tous les services de ce jour.', Colors.blue);
+                    }
+
+                    bool currentSlotIsOverbooked = false;
+                    if (_selectedSlot != null) {
+                      final currentSlotData = slots.firstWhere(
+                            (s) => s['slot_time'] == _selectedSlot,
+                        orElse: () => <String, dynamic>{},
+                      );
+                      if (currentSlotData.isNotEmpty && currentSlotData['is_available'] == false) {
+                        currentSlotIsOverbooked = true;
+                      }
+                    }
+
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (mounted && _isSlotOverbooked != currentSlotIsOverbooked) {
+                        setState(() {
+                          _isSlotOverbooked = currentSlotIsOverbooked;
+                        });
+                      }
+                    });
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Créneaux disponibles',
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 8.0,
+                          runSpacing: 8.0,
+                          children: slots.map((slot) {
+                            final String timeLabel = (slot['slot_time'] as String).substring(0, 5);
+                            final bool isSelected = _selectedSlot == slot['slot_time'];
+
+                            return InkWell(
+                              onTap: () => setState(() => _selectedSlot = slot['slot_time']),
+                              borderRadius: BorderRadius.circular(16),
+                              child: Container(
+                                width: 80,
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: isSelected
+                                      ? theme.colorScheme.primary
+                                      : theme.colorScheme.surface,
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(
+                                    color: isSelected ? theme.colorScheme.primary : theme.colorScheme.outline.withOpacity(0.5),
+                                  ),
+                                ),
+                                child: Center(
+                                  child: Text(
+                                    timeLabel,
+                                    style: TextStyle(
+                                      color: isSelected ? Colors.white : theme.colorScheme.onSurface,
+                                      fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+
+                        if (_isSlotOverbooked) _buildOverbookingAlert(),
+                      ],
+                    );
+                  },
+                ),
 
                 const Divider(height: 48),
 
@@ -313,7 +350,7 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
                     children: [
                       IconButton(
                         icon: const Icon(Icons.remove_circle_outline),
-                        onPressed: () => _onGuestsChanged(-1),
+                        onPressed: _numGuests <= 1 ? null : () => _onGuestsChanged(-1),
                       ),
                       IconButton(
                         icon: const Icon(Icons.add_circle_outline),
@@ -322,42 +359,6 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
                     ],
                   ),
                 ),
-
-                if (_isOverbooking)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 16.0),
-                    child: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.red.shade50,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Colors.red.shade300),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(Icons.warning_amber_rounded, color: Colors.red.shade700),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  'Surréservation (capacité)',
-                                  style: TextStyle(color: Colors.red.shade900, fontWeight: FontWeight.bold),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'La capacité du restaurant pour ce créneau est insuffisante pour les $_numGuests convives demandés.',
-                            style: TextStyle(fontSize: 13, color: Colors.red.shade900),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-
                 const SizedBox(height: 24),
 
                 TextFormField(
@@ -369,11 +370,10 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
                   ),
                   maxLines: 3,
                 ),
-
                 const SizedBox(height: 32),
 
                 ElevatedButton.icon(
-                  onPressed: (_selectedSlot == null || _isLoadingSlots) ? null : _submitReservation,
+                  onPressed: (_selectedSlot == null || _isSlotOverbooked) ? null : _submitReservation,
                   style: ElevatedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     backgroundColor: theme.colorScheme.primary,
@@ -390,6 +390,41 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
       ),
     );
   }
+
+  Widget _buildOverbookingAlert() {
+    return Padding(
+      padding: const EdgeInsets.only(top: 24.0),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFF7E6),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: const Color(0xFFFFD591)),
+        ),
+        child: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.warning_rounded, color: Colors.orange),
+                SizedBox(width: 8),
+                Text(
+                  'Surréservation (capacité)',
+                  style: TextStyle(color: Colors.orange, fontWeight: FontWeight.bold, fontSize: 14),
+                ),
+              ],
+            ),
+            SizedBox(height: 8),
+            Text(
+              'La capacité du restaurant pour ce créneau pourrait être insuffisante pour le nombre de convives demandé.',
+              style: TextStyle(fontSize: 13, color: Colors.black87, height: 1.3),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildAlertBox(String message, Color color) {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),

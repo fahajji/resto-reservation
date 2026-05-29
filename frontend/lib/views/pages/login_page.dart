@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:prbd_2526_g01/core/tools/validating_text_editing_controller.dart';
 import 'package:prbd_2526_g01/core/widgets/dialog_box.dart';
 import 'package:prbd_2526_g01/models/user.dart';
 import 'package:prbd_2526_g01/providers/security_provider.dart';
 import 'package:prbd_2526_g01/views/widgets/debug_panel.dart';
+import 'package:prbd_2526_g01/views/widgets/simulated_time_banner.dart';
 
 
 
@@ -34,7 +34,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final simulatedTime = DateTime(2024, 12, 4, 16, 0);
 
     return Scaffold(
       appBar: AppBar(
@@ -51,24 +50,12 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         backgroundColor: theme.colorScheme.primary,
         foregroundColor: theme.colorScheme.onPrimary,
         surfaceTintColor: Colors.transparent,
-        flexibleSpace: Align(
+        flexibleSpace: const Align(
           alignment: Alignment.topCenter,
           child: SafeArea(
             child: Padding(
-              padding: const EdgeInsets.only(top: 2.0),
-              child: Tooltip(
-                message:
-                'Date/heure simulée utilisée pour les tests.\nCliquez pour modifier.',
-                child: Text(
-                  DateFormat('EEEE dd/MM/yyyy HH:mm', 'fr_FR')
-                      .format(simulatedTime),
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: Colors.grey[400],
-                    fontWeight: FontWeight.normal,
-                  ),
-                ),
-              ),
+              padding: EdgeInsets.only(top: 2.0),
+              child: SimulatedTimeBanner(),
             ),
           ),
         ),

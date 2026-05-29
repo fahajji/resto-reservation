@@ -5,6 +5,9 @@ import 'package:prbd_2526_g01/models/restaurant.dart';
 import 'package:prbd_2526_g01/providers/client_provider.dart';
 import 'package:prbd_2526_g01/providers/simulated_time_provider.dart';
 import 'package:prbd_2526_g01/views/pages/reservation_form.dart';
+import 'package:prbd_2526_g01/views/widgets/simulated_time_banner.dart';
+
+
 
 class RestaurantDetailsPage extends ConsumerStatefulWidget {
   final int restaurantId;
@@ -128,8 +131,6 @@ class _RestaurantDetailsPageState extends ConsumerState<RestaurantDetailsPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    final simulatedTime = ref.watch(referenceTimeProvider);
-
     return FutureBuilder<Restaurant?>(
       future: _restaurantFuture,
       builder: (context, snapshot) {
@@ -179,29 +180,12 @@ class _RestaurantDetailsPageState extends ConsumerState<RestaurantDetailsPage> {
             backgroundColor: theme.colorScheme.primary,
             foregroundColor: theme.colorScheme.onPrimary,
             surfaceTintColor: Colors.transparent,
-            flexibleSpace: Align(
+            flexibleSpace: const Align(
               alignment: Alignment.topCenter,
               child: SafeArea(
                 child: Padding(
-                  padding: const EdgeInsets.only(top: 2.0),
-                  child: InkWell(
-                    onTap: () => _showSimulatedTimeDialog(simulatedTime),
-                    borderRadius: BorderRadius.circular(4),
-                    child: Tooltip(
-                      message: 'Date/heure simulée utilisée pour les tests.\nCliquez pour modifier.',
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 2.0),
-                        child: Text(
-                          DateFormat('EEEE dd/MM/yyyy HH:mm', 'fr_FR').format(simulatedTime),
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: Colors.grey[400],
-                            fontWeight: FontWeight.normal,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+                  padding: EdgeInsets.only(top: 2.0),
+                  child: SimulatedTimeBanner(),
                 ),
               ),
             ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:prbd_2526_g01/core/services/reservation_api.dart';
 import 'package:prbd_2526_g01/core/services/restaurant_api.dart';
 import 'package:prbd_2526_g01/models/reservation.dart';
@@ -78,20 +79,15 @@ class ClientStateNotifier extends AsyncNotifier<List<Reservation>> {
     required DateTime date,
     required int numGuests,
   }) async {
-    final String formattedDate =
-        "${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}";
+    final String formattedDate = DateFormat('yyyy-MM-dd').format(date);
 
-    try {
-      final slots = await ReservationApi.fetchAvailableSlots(
-        restaurantId: restaurantId,
-        date: formattedDate,
-        numGuests: numGuests,
-      );
-      return slots;
-    } catch (e) {
-      debugPrint('Erreur Provider loadAvailableSlots : $e');
-      return [];
-    }
+    final response = await ReservationApi.fetchAvailableSlots(
+      restaurantId: restaurantId,
+      date: formattedDate,
+      numGuests: numGuests,
+    );
+
+    return response;
   }
 
 }
