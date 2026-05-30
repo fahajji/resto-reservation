@@ -115,6 +115,10 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
   }
 
   Future<void> _submitReservation() async {
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
+
     if (_selectedSlot == null) return;
 
     final timeParts = _selectedSlot!.split(':');
@@ -366,12 +370,19 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
 
                 TextFormField(
                   controller: _specialRequestsController,
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   decoration: const InputDecoration(
                     labelText: 'Demandes spéciales (optionnel)',
                     border: OutlineInputBorder(),
                     hintText: 'Allergies, préférences de table...',
                   ),
                   maxLines: 3,
+                  validator: (value) {
+                    if (value != null && value.trim().isNotEmpty && value.trim().length < 10) {
+                      return 'Les demandes spéciales doivent contenir au moins 10 caractères';
+                    }
+                    return null;
+                  },
                 ),
                 const SizedBox(height: 32),
 
@@ -382,6 +393,9 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
                     backgroundColor: theme.colorScheme.primary,
                     foregroundColor: theme.colorScheme.onPrimary,
                     elevation: 2,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(24),
+                    ),
                   ),
                   icon: const Icon(Icons.restaurant_menu),
                   label: const Text('Créer la réservation', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),

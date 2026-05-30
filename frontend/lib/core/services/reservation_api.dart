@@ -192,4 +192,23 @@ class ReservationApi {
       rethrow;
     }
   }
+
+  static Future<void> cancelReservationClient(int reservationId) async {
+    try {
+      final response = await ApiClient.post(
+        'cancel_reservation_by_client',
+        body: jsonEncode({
+          'p_reservation_id': reservationId,
+        }),
+      );
+
+      if (response.statusCode != 200 && response.statusCode != 204) {
+        final Map<String, dynamic> errorBody = jsonDecode(response.body);
+        throw Exception(errorBody['message'] ?? 'Erreur lors de l’annulation de la réservation.');
+      }
+    } catch (e, st) {
+      debugPrint('Erreur cancelReservationClient: $e\n$st');
+      rethrow;
+    }
+  }
 }

@@ -5,7 +5,8 @@ import 'package:prbd_2526_g01/models/reservation.dart';
 import 'package:prbd_2526_g01/providers/manager_provider.dart';
 import 'package:prbd_2526_g01/views/pages/reservation_details_manager.dart';
 import 'package:prbd_2526_g01/views/widgets/simulated_time_banner.dart';
-
+import 'package:prbd_2526_g01/views/pages/edit_service.dart';
+import 'package:prbd_2526_g01/views/pages/edit_table.dart';
 
 class RestaurantManagementReservationsPage extends ConsumerStatefulWidget {
   final int restaurantId;
@@ -24,13 +25,11 @@ class RestaurantManagementReservationsPage extends ConsumerStatefulWidget {
 
 class _RestaurantManagementReservationsPage
     extends ConsumerState<RestaurantManagementReservationsPage> {
-
   String _selectedFilter = 'all';
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final simulatedTime = DateTime(2024, 12, 4, 16, 0);
 
     return Scaffold(
       appBar: AppBar(
@@ -45,6 +44,8 @@ class _RestaurantManagementReservationsPage
             icon: const Icon(Icons.refresh),
             tooltip: 'Rafraîchir les données',
             onPressed: () {
+              // 💡 Invalide le cache pour forcer une nouvelle requête réseau vers PostgreSQL
+              ref.invalidate(managerStateProvider);
               setState(() {});
             },
           ),
@@ -236,15 +237,37 @@ class _RestaurantManagementReservationsPage
       bottomNavigationBar: BottomNavigationBar(
         type: BottomNavigationBarType.fixed,
         currentIndex: 0,
-        onTap: (index) {
+        onTap: (index) async {
           if (index == 0) {
             return;
           }
 
           if (index == 1) {
+            await Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => EditServicePage(
+                  // 💡 Adaptation aux paramètres définis par ton équipier
+                  reservationId: widget.restaurantId,
+                  restaurantName: widget.restaurantId,
+                ),
+              ),
+            );
+            setState(() {});
           }
 
           if (index == 2) {
+            await Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => EditTablePage(
+                  // 💡 Adaptation aux paramètres définis par ton équipier
+                  reservationId: widget.restaurantId,
+                  restaurantName: widget.restaurantId,
+                ),
+              ),
+            );
+            setState(() {});
           }
         },
         items: const [

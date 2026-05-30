@@ -1,16 +1,17 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:prbd_2526_g01/models/reservation.dart';
 import 'package:prbd_2526_g01/models/restaurant.dart';
-import 'package:prbd_2526_g01/models/reservation.dart'; // 💡 Assure-toi d'importer ton modèle
 import 'package:prbd_2526_g01/providers/client_provider.dart';
 import 'package:prbd_2526_g01/providers/simulated_time_provider.dart';
 import 'package:prbd_2526_g01/views/widgets/simulated_time_banner.dart';
 
 class ReservationEditPage extends ConsumerStatefulWidget {
   final Restaurant restaurant;
-  final Reservation reservation; // 💡 Reçoit l'objet complet pour édition
+  final Reservation reservation;
 
   const ReservationEditPage({
     super.key,
@@ -38,7 +39,6 @@ class _ReservationEditState extends ConsumerState<ReservationEditPage> {
   void initState() {
     super.initState();
 
-    // 💡 Pré-remplissage avec les valeurs existantes de la réservation
     _selectedDate = DateTime(
       widget.reservation.datetime.year,
       widget.reservation.datetime.month,
@@ -47,7 +47,6 @@ class _ReservationEditState extends ConsumerState<ReservationEditPage> {
     _numGuests = widget.reservation.numberOfGuests;
     _specialRequestsController.text = widget.reservation.specialRequests ?? '';
 
-    // Extrait le format HH:mm:ss pour matcher avec les clés de créneaux du serveur
     _selectedSlot = DateFormat('HH:mm:ss').format(widget.reservation.datetime);
 
     _refreshSlots();
@@ -66,7 +65,6 @@ class _ReservationEditState extends ConsumerState<ReservationEditPage> {
         _selectedSlot = null;
         _isSlotOverbooked = false;
       }
-      // 💡 Optionnel : Ton backend devra accepter l'ID à exclure si implémenté
       _slotsFuture = ref.read(clientStateProvider.notifier).loadAvailableSlots(
         restaurantId: widget.restaurant.id,
         date: _selectedDate,
@@ -140,19 +138,36 @@ class _ReservationEditState extends ConsumerState<ReservationEditPage> {
       final bool? proceed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Confirmer la modification'),
-          content: const Text(
-              'Modifier cette réservation la remettra en attente (pending) '
-                  'et libérera les tables éventuellement attribuées. Voulez-vous continuer ?'
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(28),
           ),
+          title: const Text(
+            'Modifier une réservation confirmée',
+            style: TextStyle(fontWeight: FontWeight.w500, fontSize: 20),
+          ),
+          content: const Text(
+            'Cette réservation est confirmée. La modifier la remettra en attente et les tables associées seront libérées. Souhaitez-vous continuer ?',
+            style: TextStyle(fontSize: 15, height: 1.4),
+          ),
+          actionsPadding: const EdgeInsets.only(right: 16, bottom: 16),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Annuler'),
+              child: const Text(
+                'Annuler',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+              ),
             ),
             TextButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Confirmer', style: TextStyle(color: Colors.orange)),
+              child: const Text(
+                'Continuer',
+                style: TextStyle(
+                  color: Color(0xFFFF4D4F),
+                  fontSize: 16,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
             ),
           ],
         ),
@@ -171,7 +186,7 @@ class _ReservationEditState extends ConsumerState<ReservationEditPage> {
     );
 
     try {
-      final success = await ref.read(clientStateProvider.notifier).updateReservation(
+      final success = await ref.read(clientStateProvider.notifier).editReservation(
         reservationId: widget.reservation.id,
         dateTime: finalDateTime,
         numGuests: _numGuests,

@@ -1,23 +1,23 @@
 import 'package:flutter/material.dart';
-import 'package:intl/date_symbol_data_local.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-void main() async {
-  await initializeDateFormatting('fr_FR', null);
-  runApp(
-    MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
-        useMaterial3: true,
-      ),
-      home: const EditServiceMockupScreen(),
-    ),
-  );
+
+class EditServicePage extends ConsumerStatefulWidget {
+  final int reservationId;
+  final int restaurantName;
+
+  const EditServicePage({
+    super.key,
+    required this.reservationId,
+    required this.restaurantName,
+  });
+
+  @override
+  ConsumerState<EditServicePage> createState() => _EditServicePage();
 }
 
-class EditServiceMockupScreen extends StatelessWidget {
-  const EditServiceMockupScreen({super.key});
+class _EditServicePage extends ConsumerState<EditServicePage> {
 
   @override
   Widget build(BuildContext context) {
@@ -28,7 +28,7 @@ class EditServiceMockupScreen extends StatelessWidget {
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () {},
+          onPressed: () => Navigator.of(context).pop(),
         ),
         title: const Text('Modifier le service'),
         automaticallyImplyLeading: false,

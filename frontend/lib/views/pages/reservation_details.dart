@@ -21,7 +21,6 @@ class ReservationDetailsPage extends ConsumerStatefulWidget {
 
 class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsPage> {
   late Future<Reservation?> _reservationFuture;
-  DateTime _simulatedTime = DateTime(2024, 12, 4, 16, 0);
 
   @override
   void initState() {
@@ -33,84 +32,67 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsPage>
     _reservationFuture = ref.read(clientStateProvider.notifier).getReservation(widget.reservationId);
   }
 
-  void _showSimulatedTimeDialog() {
-    showDialog(
+  Future<void> _confirmAndCancelReservation(BuildContext context) async {
+    final bool? confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Modifier le temps simulé', textAlign: TextAlign.center),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.calendar_today),
-              title: const Text('Date'),
-              subtitle: Text(DateFormat('dd/MM/yyyy').format(_simulatedTime)),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () async {
-                final pickedDate = await showDatePicker(
-                  context: context,
-                  initialDate: _simulatedTime,
-                  firstDate: DateTime(2020),
-                  lastDate: DateTime(2030),
-                );
-                if (pickedDate != null) {
-                  setState(() {
-                    _simulatedTime = DateTime(
-                      pickedDate.year,
-                      pickedDate.month,
-                      pickedDate.day,
-                      _simulatedTime.hour,
-                      _simulatedTime.minute,
-                    );
-                  });
-                }
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.access_time),
-              title: const Text('Heure'),
-              subtitle: Text(DateFormat('HH:mm').format(_simulatedTime)),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () async {
-                final pickedTime = await showTimePicker(
-                  context: context,
-                  initialTime: TimeOfDay.fromDateTime(_simulatedTime),
-                );
-                if (pickedTime != null) {
-                  setState(() {
-                    _simulatedTime = DateTime(
-                      _simulatedTime.year,
-                      _simulatedTime.month,
-                      _simulatedTime.day,
-                      pickedTime.hour,
-                      pickedTime.minute,
-                    );
-                  });
-                }
-              },
-            ),
-          ],
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(28),
         ),
+        title: const Text(
+          'Annuler la réservation',
+          style: TextStyle(fontWeight: FontWeight.w500, fontSize: 22),
+        ),
+        content: const Text(
+          'Êtes-vous sûr de vouloir annuler cette réservation ?',
+          style: TextStyle(fontSize: 15, height: 1.4),
+        ),
+        actionsPadding: const EdgeInsets.only(right: 16, bottom: 16),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Annuler'),
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text(
+              'Non',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+            ),
           ),
           TextButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-            },
-            child: const Text('Effacer (null)'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-            },
-            child: const Text('Valider'),
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(
+              foregroundColor: const Color(0xFFFF4D4F),
+            ),
+            child: const Text(
+              'Oui',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+            ),
           ),
         ],
       ),
     );
+
+    if (confirm != true) return;
+
+    try {
+      final success = await ref.read(clientStateProvider.notifier).cancelReservationClient(widget.reservationId);
+      if (success && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Réservation annulée avec succès.'),
+            backgroundColor: Colors.green,
+          ),
+        );
+        setState(() {
+          _loadReservation();
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        String cleanMessage = e.toString().replaceAll('Exception: ', '');
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(cleanMessage), backgroundColor: Colors.red),
+        );
+      }
+    }
   }
 
   @override
@@ -146,7 +128,6 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsPage>
         final dateStr = DateFormat('E dd/MM/yyyy', 'fr_FR').format(reservation.datetime);
         final heureStr = DateFormat('HH:mm', 'fr_FR').format(reservation.datetime);
 
-        // 💡 Une réservation n'est éditable que si elle n'est ni complétée, ni annulée, ET que sa date n'est pas passée par rapport au temps simulé
         final isEditable = reservation.status != 'completed' &&
             reservation.status != 'cancelled' &&
             reservation.datetime.isAfter(globalSimulatedTime);
@@ -328,7 +309,7 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsPage>
                       const SizedBox(width: 8),
                       Expanded(
                         child: OutlinedButton.icon(
-                          onPressed: !isEditable ? null : () {}, // Grise aussi le bouton annuler au besoin
+                          onPressed: !isEditable ? null : () => _confirmAndCancelReservation(context),
                           icon: const Icon(Icons.cancel),
                           label: const Text('Annuler'),
                         ),

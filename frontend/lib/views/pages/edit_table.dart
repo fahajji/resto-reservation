@@ -1,23 +1,22 @@
 import 'package:flutter/material.dart';
-import 'package:intl/date_symbol_data_local.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-void main() async {
-  await initializeDateFormatting('fr_FR', null);
-  runApp(
-    MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
-        useMaterial3: true,
-      ),
-      home: const EditTableMockupScreen(),
-    ),
-  );
+class EditTablePage extends ConsumerStatefulWidget {
+  final int reservationId;
+  final int restaurantName;
+
+  const EditTablePage({
+    super.key,
+    required this.reservationId,
+    required this.restaurantName,
+  });
+
+  @override
+  ConsumerState<EditTablePage> createState() => _EditTablePage();
 }
 
-class EditTableMockupScreen extends StatelessWidget {
-  const EditTableMockupScreen({super.key});
+class _EditTablePage extends ConsumerState<EditTablePage> {
 
   @override
   Widget build(BuildContext context) {
@@ -28,7 +27,7 @@ class EditTableMockupScreen extends StatelessWidget {
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () {},
+          onPressed: () => Navigator.of(context).pop(),
         ),
         title: const Text('Modifier la table'),
         automaticallyImplyLeading: false,

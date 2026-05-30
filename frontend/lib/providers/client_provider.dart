@@ -86,7 +86,7 @@ class ClientStateNotifier extends AsyncNotifier<List<Reservation>> {
     return response;
   }
 
-  Future<bool> updateReservation({
+  Future<bool> editReservation({
     required int reservationId,
     required DateTime dateTime,
     required int numGuests,
@@ -110,4 +110,15 @@ class ClientStateNotifier extends AsyncNotifier<List<Reservation>> {
     }
   }
 
+  Future<bool> cancelReservationClient(int reservationId) async {
+    try {
+      await ReservationApi.cancelReservationClient(reservationId);
+
+      ref.invalidateSelf();
+      return true;
+    } catch (e) {
+      debugPrint('Erreur Provider cancelReservation : $e');
+      return false;
+    }
+  }
 }
