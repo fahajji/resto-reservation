@@ -1,10 +1,13 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:prbd_2526_g01/core/services/reservation_api.dart';
 import 'package:prbd_2526_g01/core/services/restaurant_api.dart';
+import 'package:prbd_2526_g01/core/services/service_api.dart';
 import 'package:prbd_2526_g01/core/services/table_api.dart';
 import 'package:prbd_2526_g01/models/reservation.dart';
 import 'package:prbd_2526_g01/models/restaurant.dart';
 import 'package:prbd_2526_g01/models/restaurant_table.dart';
+import 'package:prbd_2526_g01/providers/client_provider.dart';
 import 'package:prbd_2526_g01/providers/security_provider.dart';
 
 final managerStateProvider = AsyncNotifierProvider<ManagerStateNotifier, List<Restaurant>>(() {
@@ -21,6 +24,16 @@ class ManagerStateNotifier extends AsyncNotifier<List<Restaurant>> {
       return [];
     }
     return await RestaurantApi.fetchMyRestaurants();
+  }
+
+  Future<Restaurant?> getRestaurantById(int restaurantId) async {
+    try {
+      final clientNotifier = ref.read(clientStateProvider.notifier);
+      return await clientNotifier.getRestaurantById(restaurantId);
+    } catch (e) {
+      debugPrint('Erreur dans getRestaurantById : $e');
+      return null;
+    }
   }
 
   Future<List<Reservation>> getReservations(int restaurantId) async {
@@ -76,6 +89,66 @@ class ManagerStateNotifier extends AsyncNotifier<List<Restaurant>> {
       await ReservationApi.completeReservation(reservationId);
     } catch (e) {
       throw "Impossible de marquer la réservation comme terminée.";
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> getRestaurantServices(int restaurantId) async {
+    try {
+      return await ServiceApi.getRestaurantServices(restaurantId);
+    } catch (e) {
+      debugPrint('Erreur Provider getRestaurantServices: $e');
+      throw Exception("Impossible de trouver les services.");
+    }
+  }
+
+  Future<Map<String, dynamic>> getServiceById(int serviceId) async {
+    try {
+      return await ServiceApi.getService(serviceId);
+    } catch (e) {
+      debugPrint('Erreur Provider getServiceById: $e');
+      throw Exception("Impossible de charger les détails de ce service.");
+    }
+  }
+
+
+  Future<bool> deleteService(int serviceId) async {
+    try {
+      final bool isDeleted = await ServiceApi.deleteService(serviceId);
+
+      if (isDeleted && state.hasValue) {
+        final currentServices = state.value!;
+
+        state = AsyncValue.data(
+          currentServices.where((service) => service.id != serviceId).toList(),
+        );
+      }
+
+      return isDeleted;
+    } catch (e) {
+      debugPrint('Erreur Provider deleteService: $e');
+      throw Exception("Échec de la suppression du service.");
+    }
+  }
+
+
+  Future<Map<String, dynamic>> updateService({
+    required int serviceId,
+    required int newDay,
+    required String newStart,
+    required String newEnd,
+    required bool force,
+  }) async {
+    try {
+      return await ServiceApi.updateServiceCheckImpact(
+        serviceId: serviceId,
+        newDay: newDay,
+        newStart: newStart,
+        newEnd: newEnd,
+        force: force,
+      );
+    } catch (e) {
+      debugPrint('Erreur Provider updateService: $e');
+      throw Exception("Échec de la mise à jour du service.");
     }
   }
 }

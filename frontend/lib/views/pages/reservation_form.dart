@@ -141,7 +141,7 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
       if (success && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Réservation créée avec succès ! 🎉'),
+            content: Text('Réservation créée avec succès !'),
             backgroundColor: Colors.green,
           ),
         );

@@ -15,7 +15,6 @@
     <script-file value="$PROJECT_DIR$/backend/scripts/BR-12-reservation_annulée_attente_association_tables.sql" />
     <script-file value="$PROJECT_DIR$/backend/scripts/BR-13-client_avec_deux_reservations.sql" />
     <script-file value="$PROJECT_DIR$/backend/scripts/BR-14-creation_reservation_heure_passee.sql" />
-    <script-file value="$PROJECT_DIR$/backend/scripts/BR-XX-update_status_reservation.sql" />
     <script-file value="$PROJECT_DIR$/backend/scripts/05_endpoints.sql" />
     <script-file value="$PROJECT_DIR$/backend/scripts/04.00_checks.sql" />
     <script-file value="$PROJECT_DIR$/backend/scripts/BR-09-status_reservation.sql" />

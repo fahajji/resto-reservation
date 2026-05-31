@@ -4,9 +4,8 @@ import 'package:intl/intl.dart';
 import 'package:prbd_2526_g01/models/reservation.dart';
 import 'package:prbd_2526_g01/providers/manager_provider.dart';
 import 'package:prbd_2526_g01/views/pages/reservation_details_manager.dart';
+import 'package:prbd_2526_g01/views/widgets/manager_bottom_navbar.dart';
 import 'package:prbd_2526_g01/views/widgets/simulated_time_banner.dart';
-import 'package:prbd_2526_g01/views/pages/edit_service.dart';
-import 'package:prbd_2526_g01/views/pages/edit_table.dart';
 
 class RestaurantManagementReservationsPage extends ConsumerStatefulWidget {
   final int restaurantId;
@@ -44,7 +43,6 @@ class _RestaurantManagementReservationsPage
             icon: const Icon(Icons.refresh),
             tooltip: 'Rafraîchir les données',
             onPressed: () {
-              // 💡 Invalide le cache pour forcer une nouvelle requête réseau vers PostgreSQL
               ref.invalidate(managerStateProvider);
               setState(() {});
             },
@@ -234,56 +232,10 @@ class _RestaurantManagementReservationsPage
           ],
         ),
       ),
-      bottomNavigationBar: BottomNavigationBar(
-        type: BottomNavigationBarType.fixed,
+      bottomNavigationBar: ManagerBottomNavBar(
         currentIndex: 0,
-        onTap: (index) async {
-          if (index == 0) {
-            return;
-          }
-
-          if (index == 1) {
-            await Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => EditServicePage(
-                  // 💡 Adaptation aux paramètres définis par ton équipier
-                  reservationId: widget.restaurantId,
-                  restaurantName: widget.restaurantId,
-                ),
-              ),
-            );
-            setState(() {});
-          }
-
-          if (index == 2) {
-            await Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => EditTablePage(
-                  // 💡 Adaptation aux paramètres définis par ton équipier
-                  reservationId: widget.restaurantId,
-                  restaurantName: widget.restaurantId,
-                ),
-              ),
-            );
-            setState(() {});
-          }
-        },
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.book),
-            label: 'Réservations',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.schedule),
-            label: 'Services',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.table_restaurant),
-            label: 'Tables',
-          ),
-        ],
+        restaurantId: widget.restaurantId,
+        restaurantName: widget.restaurantName,
       ),
     );
   }

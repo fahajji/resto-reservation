@@ -782,4 +782,160 @@ $$ language plpgsql volatile security definer;
 grant execute on function  complete_reservation(int) to authenticated;
 
 
+/**************************************************************
+  Function get_restaurant_services
+ **************************************************************/
+
+create or replace function get_restaurant_services(p_restaurant_id int)
+    returns table (
+                      service_id int,
+                      day_of_week int,
+                      start_time time,
+                      end_time time,
+                      has_active_reservations boolean
+                  ) as $$
+begin
+    return query
+        select
+            s.id as service_id,
+            s.day_of_week,
+            s.start_time,
+            s.end_time,
+            exists (
+                select 1
+                from reservations r
+                where r.restaurant = p_restaurant_id
+                  and r.status not in ('cancelled')
+                  and extract(isodow from r.datetime) = s.day_of_week
+                  and r.datetime::time >= s.start_time
+                  and r.datetime::time < s.end_time
+            ) as has_active_reservations
+        from services s
+        where s.restaurant = p_restaurant_id
+        order by s.day_of_week, s.start_time;
+end;
+$$ language plpgsql stable security definer;
+
+grant execute on function get_restaurant_services(int) to authenticated;
+
+
+/**************************************************************
+  Function get_service
+ **************************************************************/
+
+
+create or replace function get_service(p_service_id int)
+    returns table (
+                      id int,
+                      restaurant int,
+                      day_of_week int,
+                      start_time time,
+                      end_time time
+                  ) as $$
+begin
+    return query
+        select s.id, s.restaurant, s.day_of_week, s.start_time, s.end_time
+        from services s
+        where s.id = p_service_id;
+end;
+$$ language plpgsql stable security definer;
+
+grant execute on function get_service(int) to authenticated;
+
+
+/**************************************************************
+  Function get_service
+ **************************************************************/
+
+
+create or replace function delete_service(p_service_id int)
+    returns boolean as $$
+declare
+    v_restaurant_id int;
+    v_day_of_week int;
+    v_start_time time;
+    v_end_time time;
+    v_count int := 0;
+begin
+    select restaurant, day_of_week, start_time, end_time
+    into v_restaurant_id, v_day_of_week, v_start_time, v_end_time
+    from services
+    where id = p_service_id;
+
+    select count(*)::int into v_count
+    from reservations
+    where restaurant = v_restaurant_id
+      and status in ('pending', 'confirmed')
+      and extract(isodow from datetime) = v_day_of_week
+      and datetime::time >= v_start_time
+      and datetime::time < v_end_time;
+
+    if v_count > 0 then
+        return false;
+    else
+        delete from services where id = p_service_id;
+        return true;
+    end if;
+end;
+$$ language plpgsql volatile security definer;
+
+grant execute on function delete_service(int) to authenticated;
+
+
+/**************************************************************
+  Function update_service_check_impact
+ **************************************************************/
+
+create or replace function update_service_check_impact(
+    p_service_id int,
+    p_new_day int,
+    p_new_start time,
+    p_new_end time,
+    p_force boolean default false
+)
+    returns table (
+                      impacted_reservations_count int,
+                      is_updated boolean
+                  ) as $$
+declare
+    v_restaurant_id int;
+    v_old_day int;
+    v_old_start time;
+    v_old_end time;
+    v_count int := 0;
+begin
+    select restaurant, day_of_week, start_time, end_time
+    into v_restaurant_id, v_old_day, v_old_start, v_old_end
+    from services
+    where id = p_service_id;
+
+    select count(*)::int into v_count
+    from reservations r
+    where r.restaurant = v_restaurant_id
+      and r.status in ('pending', 'confirmed')
+      and extract(isodow from r.datetime) = v_old_day
+      and r.datetime::time >= v_old_start
+      and r.datetime::time < v_old_end
+      and (
+        extract(isodow from r.datetime) != p_new_day
+            or r.datetime::time < p_new_start
+            or r.datetime::time >= p_new_end
+        );
+
+    if v_count = 0 or p_force = true then
+        update services
+        set day_of_week = p_new_day,
+            start_time = p_new_start,
+            end_time = p_new_end
+        where id = p_service_id;
+
+        return query select v_count, true;
+    else
+        return query select v_count, false;
+    end if;
+end;
+$$ language plpgsql volatile security definer;
+
+grant execute on function update_service_check_impact(int, int, time, time, boolean) to authenticated;
+
 

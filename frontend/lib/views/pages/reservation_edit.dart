@@ -89,7 +89,7 @@ class _ReservationEditState extends ConsumerState<ReservationEditPage> {
       setState(() {
         _selectedDate = DateTime(picked.year, picked.month, picked.day);
       });
-      _refreshSlots(keepSelectedSlot: false); // Reset le créneau si la date change
+      _refreshSlots(keepSelectedSlot: false);
     }
   }
 
