@@ -198,16 +198,29 @@ class _RestaurantManagementReservationsPage
                                         ),
                                       ),
                                       const SizedBox(height: 4),
+
                                       Row(
                                         children: [
-                                          const Icon(Icons.access_time, size: 16),
+                                          Icon(Icons.restaurant, size: 16, color: Colors.grey[700]),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            res.restaurantName,
+                                            style: TextStyle(fontSize: 14, color: Colors.grey[600]),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 4),
+
+                                      Row(
+                                        children: [
+                                          const Icon(Icons.access_time, size: 16, color: Colors.grey),
                                           const SizedBox(width: 4),
                                           Text(
                                             '$dateStr à $heureStr',
                                             style: TextStyle(fontSize: 14, color: Colors.grey[600]),
                                           ),
                                           const SizedBox(width: 12),
-                                          const Icon(Icons.people, size: 16),
+                                          const Icon(Icons.people, size: 16, color: Colors.grey),
                                           const SizedBox(width: 4),
                                           Text(
                                             '${res.numberOfGuests} convives',

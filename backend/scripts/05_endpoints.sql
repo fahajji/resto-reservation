@@ -41,7 +41,9 @@ create type table_type as (
                                 restaurant int,
                                 table_number int,
                                 capacity int,
-                                is_occupied boolean
+                                is_occupied boolean,
+                                is_number_duplicate boolean,
+                                min_required_capacity int
                                );
 
 
@@ -678,7 +680,10 @@ begin
                   and r.datetime = v_res_datetime
                   and r.id != p_reservation_id
                   and r.status in ('confirmed', 'completed')
-            ) as is_occupied
+            ) as is_occupied,
+            null::boolean,
+            null::int
+
         from tables t
         where t.restaurant = v_restaurant_id
         order by t.table_number;
@@ -844,7 +849,7 @@ grant execute on function get_service(int) to authenticated;
 
 
 /**************************************************************
-  Function get_service
+  Function delete_service
  **************************************************************/
 
 
@@ -939,3 +944,102 @@ $$ language plpgsql volatile security definer;
 grant execute on function update_service_check_impact(int, int, time, time, boolean) to authenticated;
 
 
+create or replace function get_restaurant_tables(p_restaurant_id int)
+    returns setof table_type as $$
+begin
+    return query
+        select
+            t.id,
+            t.restaurant,
+            t.table_number,
+            t.capacity,
+            null::boolean,
+            null::boolean,
+            null::int
+        from tables t
+        where t.restaurant = p_restaurant_id
+        order by t.capacity asc, t.table_number asc;
+end;
+$$ language plpgsql stable security definer;
+
+grant execute on function get_restaurant_tables(int) to authenticated;
+
+
+/**************************************************************
+  Function get_and_check_table_impact
+ **************************************************************/
+
+create or replace function get_and_check_table_impact(
+    p_table_id int,
+    p_input_number int
+)
+    returns setof table_type as $$
+declare
+    v_restaurant_id int;
+    v_current_number int := -1;
+    v_current_capacity int := 2;
+    v_max_reservation_guests int := 1;
+begin
+    if p_table_id is not null and p_table_id > 0 then
+        select t.restaurant, t.table_number, t.capacity
+        into v_restaurant_id, v_current_number, v_current_capacity
+        from tables t
+        where t.id = p_table_id;
+
+        select coalesce(max(r.number_of_guests), 1) into v_max_reservation_guests
+        from reservation_tables rt
+                 join reservations r on r.id = rt.reservation
+        where rt.table = p_table_id
+          and r.status in ('pending', 'confirmed')
+          and r.number_of_guests <= v_current_capacity;
+    else
+        select restaurant into v_restaurant_id
+        from restaurant_managers
+        where manager = auth.id()
+        limit 1;
+    end if;
+
+    return query
+        select
+            p_table_id,
+            v_restaurant_id,
+            case when p_input_number = 0 then v_current_number else p_input_number end,
+            v_current_capacity,
+            false::boolean,
+            (p_input_number != v_current_number and exists (
+                select 1 from tables where restaurant = v_restaurant_id and table_number = p_input_number
+            ))::boolean,
+            v_max_reservation_guests::integer
+        from (select 1) as dummy;
+end;
+$$ language plpgsql stable security definer;
+
+grant execute on function get_and_check_table_impact(int, int) to authenticated;
+
+
+/**************************************************************
+  Function save_table_data
+ **************************************************************/
+
+
+create or replace function save_table_data(
+    p_table_id int,
+    p_restaurant_id int,
+    p_table_number int,
+    p_capacity int
+)
+    returns void as $$
+begin
+    if p_table_id is not null then
+        update tables
+        set table_number = p_table_number,
+            capacity = p_capacity
+        where id = p_table_id;
+    else
+        insert into tables (restaurant, table_number, capacity)
+        values (p_restaurant_id, p_table_number, p_capacity);
+    end if;
+end;
+$$ language plpgsql volatile security definer;
+
+grant execute on function save_table_data(int, int, int, int) to authenticated;

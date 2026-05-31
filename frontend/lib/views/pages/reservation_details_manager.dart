@@ -21,7 +21,6 @@ class ReservationDetailsManagerPage extends ConsumerStatefulWidget {
 }
 
 class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsManagerPage> {
-  DateTime _simulatedTime = DateTime(2024, 12, 4, 16, 0);
 
   Future<bool> _showConfirmDialog(BuildContext context, String actionMessage) async {
     return await showDialog<bool>(
@@ -41,96 +40,6 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsManag
         ],
       ),
     ) ?? false;
-  }
-
-  void _showSimulatedTimeDialog() {
-    DateTime tempTime = _simulatedTime;
-
-    showDialog(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setModalState) => AlertDialog(
-          title: const Text('Modifier le temps simulé', textAlign: TextAlign.center),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: const Icon(Icons.calendar_today),
-                title: const Text('Date'),
-                subtitle: Text(DateFormat('dd/MM/yyyy').format(tempTime)),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () async {
-                  final pickedDate = await showDatePicker(
-                    context: context,
-                    initialDate: tempTime,
-                    firstDate: DateTime(2020),
-                    lastDate: DateTime(2030),
-                  );
-                  if (pickedDate != null) {
-                    setModalState(() {
-                      tempTime = DateTime(
-                        pickedDate.year,
-                        pickedDate.month,
-                        pickedDate.day,
-                        tempTime.hour,
-                        tempTime.minute,
-                      );
-                    });
-                  }
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.access_time),
-                title: const Text('Heure'),
-                subtitle: Text(DateFormat('HH:mm').format(tempTime)),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () async {
-                  final pickedTime = await showTimePicker(
-                    context: context,
-                    initialTime: TimeOfDay.fromDateTime(tempTime),
-                  );
-                  if (pickedTime != null) {
-                    setModalState(() {
-                      tempTime = DateTime(
-                        tempTime.year,
-                        tempTime.month,
-                        tempTime.day,
-                        pickedTime.hour,
-                        pickedTime.minute,
-                      );
-                    });
-                  }
-                },
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Annuler'),
-            ),
-            TextButton(
-              onPressed: () {
-                setState(() {
-                  _simulatedTime = DateTime(2024, 12, 4, 16, 0);
-                });
-                Navigator.of(context).pop();
-              },
-              child: const Text('Effacer (Reset)'),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                setState(() {
-                  _simulatedTime = tempTime;
-                });
-                Navigator.of(context).pop();
-              },
-              child: const Text('Valider'),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 
   @override

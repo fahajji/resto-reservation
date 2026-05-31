@@ -62,4 +62,73 @@ class TableApi {
       throw Exception('Failed to confirm and assign tables');
     }
   }
+
+  static Future<List<RestaurantTable>> fetchRestaurantTables(int restaurantId) async {
+    try {
+      final response = await ApiClient.post(
+        'get_restaurant_tables',
+        body: jsonEncode({'p_restaurant_id': restaurantId}),
+      );
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final List<dynamic> data = json.decode(response.body);
+        return data.map((e) => RestaurantTable.fromJson(e)).toList();
+      } else {
+        debugPrint('Erreur HTTP TableApi.fetchRestaurantTables : ${response.statusCode}');
+        throw Exception('Failed to load restaurant tables');
+      }
+    } catch (e, st) {
+      debugPrint('Erreur dans TableApi.fetchRestaurantTables : $e\n$st');
+      rethrow;
+    }
+  }
+
+  static Future<RestaurantTable> getAndCheckTableImpact({
+    required int tableId,
+    required int inputNumber,
+  }) async {
+    try {
+      final response = await ApiClient.post(
+        'get_and_check_table_impact',
+        body: jsonEncode({
+          'p_table_id': tableId,
+          'p_input_number': inputNumber,
+        }),
+      );
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final List<dynamic> data = jsonDecode(response.body);
+        if (data.isNotEmpty) {
+          return RestaurantTable.fromJson(data.first);
+        }
+        throw Exception('Table introuvable.');
+      } else {
+        throw Exception('Erreur serveur lors de la vérification de la table.');
+      }
+    } catch (e, st) {
+      debugPrint('Erreur TableApi getAndCheckTableImpact: $e\n$st');
+      rethrow;
+    }
+  }
+
+  static Future<void> saveTable({
+    int? tableId,
+    required int restaurantId,
+    required int number,
+    required int capacity,
+  }) async {
+    final response = await ApiClient.post(
+      'save_table_data',
+      body: jsonEncode({
+        'p_table_id': tableId,
+        'p_restaurant_id': restaurantId,
+        'p_table_number': number,
+        'p_capacity': capacity,
+      }),
+    );
+
+    if (response.statusCode != 200 && response.statusCode != 204) {
+      throw Exception('Erreur lors de l\'enregistrement de la table.');
+    }
+  }
 }

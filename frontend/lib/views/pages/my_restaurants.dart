@@ -14,6 +14,11 @@ class MyRestaurantsPage extends ConsumerStatefulWidget {
 }
 
 class _MyRestaurantsPageState extends ConsumerState<MyRestaurantsPage> {
+  String _formatPriceRange(int? priceRange) {
+    if (priceRange == null || priceRange < 1) return '€';
+    return '€' * priceRange;
+  }
+
   @override
   Widget build(BuildContext context) {
     final restaurantsAsync = ref.watch(managerStateProvider);
@@ -68,10 +73,17 @@ class _MyRestaurantsPageState extends ConsumerState<MyRestaurantsPage> {
                 final restaurant = restaurantsList[index];
 
                 return Card(
-                  margin: const EdgeInsets.only(bottom: 8),
+                  margin: const EdgeInsets.only(bottom: 12),
                   child: ListTile(
-                    leading: const Icon(Icons.restaurant, size: 40),
-                    title: Text(restaurant.name),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+                    leading: const Icon(Icons.restaurant, size: 40, color: Colors.black54),
+                    title: Padding(
+                      padding: const EdgeInsets.only(bottom: 4.0),
+                      child: Text(
+                        restaurant.name,
+                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500),
+                      ),
+                    ),
                     subtitle: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -79,7 +91,7 @@ class _MyRestaurantsPageState extends ConsumerState<MyRestaurantsPage> {
                           children: [
                             const Icon(Icons.location_on, size: 14, color: Colors.grey),
                             const SizedBox(width: 4),
-                            Text(restaurant.city),
+                            Text(restaurant.city, style: const TextStyle(color: Colors.grey)),
                             const SizedBox(width: 12),
                             const Icon(Icons.star, size: 14, color: Colors.amber),
                             const SizedBox(width: 2),
@@ -87,9 +99,15 @@ class _MyRestaurantsPageState extends ConsumerState<MyRestaurantsPage> {
                               restaurant.rating != null ? restaurant.rating!.toStringAsFixed(1) : 'N/A',
                               style: TextStyle(fontSize: 12, color: Colors.grey[600]),
                             ),
+                            const SizedBox(width: 12),
+                            Text(
+                              _formatPriceRange(restaurant.priceRange),
+                              style: const TextStyle(fontSize: 13, color: Colors.grey),
+                            ),
                           ],
                         ),
                         const SizedBox(height: 4),
+
                         Row(
                           children: [
                             const Icon(Icons.access_time, size: 14, color: Colors.grey),
@@ -102,6 +120,7 @@ class _MyRestaurantsPageState extends ConsumerState<MyRestaurantsPage> {
                             ),
                           ],
                         ),
+
                         if (restaurant.hasPendingReservations) ...[
                           const SizedBox(height: 4),
                           Row(
@@ -109,7 +128,7 @@ class _MyRestaurantsPageState extends ConsumerState<MyRestaurantsPage> {
                               const Icon(Icons.pending, size: 14, color: Colors.orange),
                               const SizedBox(width: 4),
                               Text(
-                                '${restaurant.pendingResCount} Demande(s) en attente',
+                                '${restaurant.pendingResCount} ${restaurant.pendingResCount > 1 ? "demandes" : "demande"} en attente',
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: Colors.orange[700],
@@ -121,7 +140,7 @@ class _MyRestaurantsPageState extends ConsumerState<MyRestaurantsPage> {
                         ],
                       ],
                     ),
-                    trailing: const Icon(Icons.chevron_right),
+                    trailing: const Icon(Icons.chevron_right, color: Colors.black54),
                     onTap: () {
                       Navigator.push(
                         context,

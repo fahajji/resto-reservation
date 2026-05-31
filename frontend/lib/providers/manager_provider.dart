@@ -151,4 +151,47 @@ class ManagerStateNotifier extends AsyncNotifier<List<Restaurant>> {
       throw Exception("Échec de la mise à jour du service.");
     }
   }
+
+  Future<List<RestaurantTable>> getTables(int restaurantId) async {
+    try {
+      return await TableApi.fetchRestaurantTables(restaurantId);
+    } catch (e) {
+      debugPrint('Erreur Provider getTables: $e');
+      rethrow;
+    }
+  }
+
+  Future<void> saveTable({
+    int? tableId,
+    required int restaurantId,
+    required int newNumber,
+    required int newCapacity,
+  }) async {
+    try {
+      if (tableId != null) {
+        final RestaurantTable checkedTable = await TableApi.getAndCheckTableImpact(
+          tableId: tableId,
+          inputNumber: newNumber,
+        );
+
+        if (checkedTable.isNumberDuplicate == true) {
+          throw Exception('DUPLICATE_NUMBER');
+        }
+        final minAllowed = checkedTable.minRequiredCapacity ?? 1;
+        if (newCapacity < minAllowed) {
+          throw Exception('CAPACITY_TOO_SMALL');
+        }
+      }
+      await TableApi.saveTable(
+        tableId: tableId,
+        restaurantId: restaurantId,
+        number: newNumber,
+        capacity: newCapacity,
+      );
+
+    } catch (e) {
+      debugPrint('Erreur Provider saveTable: $e');
+      rethrow;
+    }
+  }
 }
