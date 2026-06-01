@@ -1,20 +1,28 @@
-create or replace function role_client_in_reservation()
-returns trigger as $$
-declare
-       v_user_role text;
+create or replace function check_reservation_client_role()
+    returns trigger as $$
 begin
-    select role into v_user_role
-    from users
-    where id = new.client;
-
-    if v_user_role is null or v_user_role != 'client' then
-        raise exception 'BR-01 : Une réservation doit être associée à un utilisateur ayant le rôle de client.';
+    if exists (
+        select 1
+        from reservations r
+                 join users u on r.client = u.id
+        where u.role != 'client'
+    ) then
+        raise exception 'BR-01 : une réservation doit être associée à un utilisateur ayant le rôle de client.';
     end if;
-    return new;
-end
-$$ language plpgsql;
 
-create trigger trigger_check_client_role
-before insert or update on reservations
-for each row
-execute function role_client_in_reservation();
+    return null;
+end;
+$$ language plpgsql security definer;
+
+
+drop trigger if exists trigger_br01_validate_reservation on reservations;
+create trigger trigger_br01_validate_reservation
+    after insert or update of client on reservations
+    for each row
+execute function check_reservation_client_role();
+
+drop trigger if exists trigger_br01_validate_user_role on users;
+create trigger trigger_br01_validate_user_role
+    after update of role on users
+    for each row
+execute function check_reservation_client_role();
