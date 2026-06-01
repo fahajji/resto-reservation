@@ -15,7 +15,7 @@ begin
     v_minute_res := extract(minute from new.datetime)::int;
 
     if (v_minute_res % v_slot_resto != 0) then
-        raise exception 'l''heure de réservation ne correspond pas aux créneaux de ce restaurant.';
+        raise exception 'BR-05 : l''heure de réservation ne correspond pas aux créneaux de ce restaurant.';
     end if;
 
     return new;

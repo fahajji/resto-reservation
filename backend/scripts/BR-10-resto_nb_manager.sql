@@ -8,7 +8,7 @@ begin
     where restaurant = old.restaurant;
 
     if (v_count <= 1) then
-        raise exception 'impossible de supprimer : un restaurant doit avoir au moins un manager.';
+        raise exception 'BR-10 : impossible de supprimer : un restaurant doit avoir au moins un manager.';
     end if;
 
     return old;

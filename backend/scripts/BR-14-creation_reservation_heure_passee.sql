@@ -11,7 +11,7 @@ begin
     end if;
 
     if new.datetime < v_current_time then
-        raise exception 'BR-14: Une réservation ne peut pas être créée dans le passé.';
+        raise exception 'BR-14 : Une réservation ne peut pas être créée dans le passé.';
     end if;
     return new;
 end;

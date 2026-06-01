@@ -8,7 +8,7 @@ begin
                  join reservations r on rt.reservation = r.id
         where r.status = 'pending'
     ) then
-        raise exception 'une réservation avec le statut en attente ne peut pas être associée à une table.';
+        raise exception 'BR-12 : une réservation avec le statut en attente ne peut pas être associée à une table.';
     end if;
 
     if exists (
@@ -17,7 +17,7 @@ begin
                  join reservations r on rt.reservation = r.id
         where r.status = 'cancelled'
     ) then
-        raise exception 'une réservation avec le statut annulé ne peut pas être associée à une table.';
+        raise exception 'BR-12 : une réservation avec le statut annulé ne peut pas être associée à une table.';
     end if;
 
     return null;

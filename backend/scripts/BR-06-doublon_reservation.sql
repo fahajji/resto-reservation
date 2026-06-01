@@ -10,7 +10,7 @@ begin
     from reservations where id = new.reservation;
 
     if v_res_status = 'pending' then
-        raise exception 'une réservation avec le statut en attente ne peut pas être associée à une table.';
+        raise exception 'BR-06 : une réservation avec le statut en attente ne peut pas être associée à une table.';
     end if;
 
     select id into v_service_id
@@ -18,7 +18,7 @@ begin
     where restaurant = (select restaurant from reservations where id = new.reservation)
       and day_of_week = extract(isodow from v_res_datetime)
       and v_res_datetime::time >= start_time
-      and v_res_datetime::time <= end_time; -- 💡 Mis en '<=' comme pour la BR-04
+      and v_res_datetime::time <= end_time;
 
     select exists (
         select 1
@@ -33,7 +33,7 @@ begin
     ) into v_conflict_exists;
 
     if v_conflict_exists then
-        raise exception 'la table % est déjà occupée pour ce créneau.', new.table;
+        raise exception 'BR-06 : la table % est déjà occupée pour ce créneau.', new.table;
     end if;
 
     return new;

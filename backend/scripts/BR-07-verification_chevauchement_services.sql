@@ -15,7 +15,7 @@ begin
     ) into v_overlap_exist;
 
     if v_overlap_exist then
-        raise exception 'les services d''''un restaurant ne peuvent pas se chevaucher pour un même jour.';
+        raise exception 'BR-07 : les services d''''un restaurant ne peuvent pas se chevaucher pour un même jour.';
     end if;
 
     return new;

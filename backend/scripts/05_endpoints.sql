@@ -394,15 +394,20 @@ create or replace function edit_reservation(
 ) returns void as $$
 declare
     v_restaurant_id int;
+    v_current_status text;
     v_day_of_week int;
     v_is_open boolean;
 begin
-    select restaurant into v_restaurant_id
+    select restaurant, status into v_restaurant_id, v_current_status
     from reservations
     where id = p_reservation_id;
 
     if v_restaurant_id is null then
-        raise exception 'Réservation introuvable.';
+        raise exception 'BR-X: Réservation introuvable.';
+    end if;
+
+    if v_current_status in ('completed', 'cancelled') then
+        raise exception 'BR-11: Une réservation terminée ou annulée ne peut pas être modifiée.';
     end if;
 
     v_day_of_week := extract(isodow from p_datetime);
@@ -418,7 +423,9 @@ begin
         raise exception 'Le restaurant est fermé à cette heure-là.';
     end if;
 
-    delete from reservation_tables where reservation = p_reservation_id;
+    if v_current_status = 'confirmed' then
+        delete from reservation_tables where reservation = p_reservation_id;
+    end if;
 
     update reservations
     set datetime = p_datetime,

@@ -7,8 +7,8 @@ begin
     from users
     where id = new.client;
 
-    if v_user_role != 'client' then
-        raise exception 'Une réservation doit être associée à un utilisateur ayant le rôle de client.';
+    if v_user_role is null or v_user_role != 'client' then
+        raise exception 'BR-01 : Une réservation doit être associée à un utilisateur ayant le rôle de client.';
     end if;
     return new;
 end

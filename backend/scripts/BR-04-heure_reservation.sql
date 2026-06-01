@@ -20,7 +20,7 @@ begin
       and v_res_time <= end_time;
 
     if v_service_id is null then
-        raise exception 'Il n''existe pas de service pour l''heure de réservation choisie';
+        raise exception 'BR-04 : Il n''existe pas de service pour l''heure de réservation choisie';
     end if;
 
     if exists (
@@ -33,7 +33,7 @@ begin
           and r.datetime::time >= (select start_time from services where id = v_service_id)
           and r.datetime::time <= (select end_time from services where id = v_service_id)
     ) then
-        raise exception 'un client ne peut pas avoir deux réservations pour le même service le même jour.';
+        raise exception 'BR-04 : un client ne peut pas avoir deux réservations pour le même service le même jour.';
     end if;
 
     return new;

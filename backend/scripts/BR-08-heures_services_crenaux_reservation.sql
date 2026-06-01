@@ -13,7 +13,7 @@ begin
     v_minute_end := extract(minute from new.end_time)::int;
 
     if (v_minute_start % v_slot_duration != 0 or v_minute_end % v_slot_duration != 0) then
-        raise exception 'les heures de début et de fin du service doivent être alignées sur les créneaux de % minutes du restaurant.', v_slot_duration;
+        raise exception 'BR-08 : les heures de début et de fin du service doivent être alignées sur les créneaux de % minutes du restaurant.', v_slot_duration;
     end if;
 
     return new;

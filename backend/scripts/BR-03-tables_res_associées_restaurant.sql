@@ -14,7 +14,7 @@ begin
     where id = new."table";
 
     if v_res_id <> v_tbl_restaurant_id then
-       raise exception 'La table % appartient au restaurant %, mais la réservation % concerne le restaurant %',
+       raise exception 'BR-03 : La table % appartient au restaurant %, mais la réservation % concerne le restaurant %',
        new.table, v_tbl_restaurant_id, new.reservation,  v_res_id;
     end if;
 
