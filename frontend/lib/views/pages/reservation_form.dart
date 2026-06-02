@@ -227,6 +227,8 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
                                   ],
                                 ),
                               ),
+                              const Icon(Icons.chevron_right, color: Colors.black54),
+                              const SizedBox(width: 8),
                             ],
                           ),
                         ),
@@ -274,6 +276,17 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
                       } else {
                         return _buildAlertBox('Vous avez déjà une réservation couvrant tous les services de ce jour.', Colors.blue);
                       }
+                    }
+
+                    if (_selectedSlot == null && slots.isNotEmpty) {
+                      final firstSlot = slots.first['slot_time'];
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted) {
+                          setState(() {
+                            _selectedSlot = firstSlot;
+                          });
+                        }
+                      });
                     }
 
                     bool currentSlotIsOverbooked = false;
@@ -356,11 +369,11 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
-                        icon: const Icon(Icons.remove_circle_outline),
+                        icon: const Icon(Icons.remove),
                         onPressed: _numGuests <= 1 ? null : () => _onGuestsChanged(-1),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.add_circle_outline),
+                        icon: const Icon(Icons.add),
                         onPressed: () => _onGuestsChanged(1),
                       ),
                     ],
@@ -386,19 +399,18 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
                 ),
                 const SizedBox(height: 32),
 
-                ElevatedButton.icon(
+                OutlinedButton.icon(
                   onPressed: (_selectedSlot == null) ? null : _submitReservation,
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    backgroundColor: theme.colorScheme.primary,
-                    foregroundColor: theme.colorScheme.onPrimary,
-                    elevation: 2,
+                  icon: const Icon(Icons.add, size: 20),
+                  label: const Text('Créer la réservation', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    backgroundColor: theme.colorScheme.primary.withOpacity(0.04),
+                    side: BorderSide(color: theme.colorScheme.primary.withOpacity(0.2)),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(24),
                     ),
                   ),
-                  icon: const Icon(Icons.restaurant_menu),
-                  label: const Text('Créer la réservation', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                 ),
               ],
             ),

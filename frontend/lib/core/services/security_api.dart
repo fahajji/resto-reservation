@@ -50,4 +50,21 @@ class SecurityApi {
       return false;
     }
   }
+
+  static Future<bool> isEmailAvailable(String email) async {
+    try {
+      final response = await ApiClient.post(
+        'is_email_available',
+        body: jsonEncode({'email': email}),
+      );
+
+      if (response.statusCode == 200) {
+        return json.decode(response.body) as bool;
+      }
+      return false;
+    } catch (e) {
+      debugPrint('Erreur isEmailAvailable API : $e');
+      return false;
+    }
+  }
 }

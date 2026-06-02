@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:prbd_2526_g01/core/tools/validating_text_editing_controller.dart';
 import 'package:prbd_2526_g01/models/user.dart';
@@ -21,12 +20,15 @@ class _SignupPageState extends ConsumerState<SignupPage> {
   late ValidatingTextEditingController _confirmPasswordController;
   late TextEditingController _phoneController;
 
+  final FocusNode _passwordFocusNode = FocusNode();
+
   @override
   void initState() {
     super.initState();
 
     _fullNameController = ValidatingTextEditingController(
-      validator: (value) => value == null || value.trim().isEmpty ? 'Le nom est requis' : null,
+      validator: User.validateFullName,
+      asyncValidator: User.validateFullNameUnicity,
     );
     _fullNameController.onAfterValidated = () => setState(() {});
 
@@ -41,6 +43,13 @@ class _SignupPageState extends ConsumerState<SignupPage> {
     );
     _passwordController.onAfterValidated = () => setState(() {});
 
+    _passwordFocusNode.addListener(() {
+      if (_passwordFocusNode.hasFocus) {
+        _confirmPasswordController.validate();
+        setState(() {});
+      }
+    });
+
     _confirmPasswordController = ValidatingTextEditingController(
       validator: (value) => User.validateConfirmPassword(value, _passwordController.text),
     );
@@ -49,8 +58,20 @@ class _SignupPageState extends ConsumerState<SignupPage> {
     _phoneController = TextEditingController();
   }
 
+  void _refreshPage() {
+    setState(() {
+      _fullNameController.clear();
+      _emailController.clear();
+      _passwordController.clear();
+      _confirmPasswordController.clear();
+      _phoneController.clear();
+    });
+    ScaffoldMessenger.of(context).clearSnackBars();
+  }
+
   @override
   void dispose() {
+    _passwordFocusNode.dispose();
     _fullNameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
@@ -79,7 +100,7 @@ class _SignupPageState extends ConsumerState<SignupPage> {
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Rafraîchir les données',
-            onPressed: () {},
+            onPressed: _refreshPage,
           ),
         ],
         elevation: 2,
@@ -107,118 +128,128 @@ class _SignupPageState extends ConsumerState<SignupPage> {
         ),
       ),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16.0),
-          child: Form(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: 32),
-                const Icon(Icons.person_add, size: 80, color: Colors.blue),
-                const SizedBox(height: 32),
-                const Text(
-                  'Créez votre compte',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 32),
+        child: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(16.0),
+                child: Form(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: 16),
+                      const Icon(Icons.person_add, size: 80, color: Colors.blue),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Créez votre compte',
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 24),
 
-                // CHAMP NOM COMPLET
-                TextFormField(
-                  controller: _fullNameController,
-                  decoration: InputDecoration(
-                    labelText: 'Nom complet (*)',
-                    border: const OutlineInputBorder(),
-                    prefixIcon: const Icon(Icons.person),
-                    errorText: _fullNameController.errorText,
-                  ),
-                  enabled: !isLoading, // Désactivé si chargement
-                ),
-                const SizedBox(height: 16),
+                      // CHAMP NOM COMPLET
+                      TextFormField(
+                        controller: _fullNameController,
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
+                        decoration: InputDecoration(
+                          labelText: 'Nom complet (*)',
+                          border: const OutlineInputBorder(),
+                          prefixIcon: const Icon(Icons.person),
+                          errorText: _fullNameController.errorText,
+                        ),
+                        enabled: !isLoading,
+                      ),
+                      const SizedBox(height: 16),
 
-                // CHAMP EMAIL
-                TextFormField(
-                  controller: _emailController,
-                  decoration: InputDecoration(
-                    labelText: 'Email (*)',
-                    border: const OutlineInputBorder(),
-                    prefixIcon: const Icon(Icons.email),
-                    errorText: _emailController.errorText,
-                  ),
-                  keyboardType: TextInputType.emailAddress,
-                  enabled: !isLoading,
-                ),
-                const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _emailController,
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
+                        decoration: InputDecoration(
+                          labelText: 'Email (*)',
+                          border: const OutlineInputBorder(),
+                          prefixIcon: const Icon(Icons.email),
+                          errorText: _emailController.errorText,
+                        ),
+                        keyboardType: TextInputType.emailAddress,
+                        enabled: !isLoading,
+                      ),
+                      const SizedBox(height: 16),
 
-                // CHAMP MOT DE PASSE
-                TextFormField(
-                  controller: _passwordController,
-                  decoration: InputDecoration(
-                    labelText: 'Mot de passe (*)',
-                    border: const OutlineInputBorder(),
-                    prefixIcon: const Icon(Icons.lock),
-                    errorText: _passwordController.errorText,
-                  ),
-                  obscureText: true,
-                  enabled: !isLoading,
-                ),
-                const SizedBox(height: 16),
+                      // CHAMP MOT DE PASSE
+                      TextFormField(
+                        controller: _passwordController,
+                        focusNode: _passwordFocusNode,
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
+                        decoration: InputDecoration(
+                          labelText: 'Mot de passe (*)',
+                          border: const OutlineInputBorder(),
+                          prefixIcon: const Icon(Icons.lock),
+                          errorText: _passwordController.errorText,
+                        ),
+                        obscureText: true,
+                        enabled: !isLoading,
+                      ),
+                      const SizedBox(height: 16),
 
-                // CHAMP CONFIRMER MOT DE PASSE
-                TextFormField(
-                  controller: _confirmPasswordController,
-                  decoration: InputDecoration(
-                    labelText: 'Confirmer le mot de passe (*)',
-                    border: const OutlineInputBorder(),
-                    prefixIcon: const Icon(Icons.lock_outline),
-                    errorText: _confirmPasswordController.errorText,
-                  ),
-                  obscureText: true,
-                  enabled: !isLoading,
-                ),
-                const SizedBox(height: 16),
+                      // CHAMP CONFIRMER MOT DE PASSE
+                      TextFormField(
+                        controller: _confirmPasswordController,
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
+                        decoration: InputDecoration(
+                          labelText: 'Confirmer le mot de passe (*)',
+                          border: const OutlineInputBorder(),
+                          prefixIcon: const Icon(Icons.lock_outline),
+                          errorText: _confirmPasswordController.errorText,
+                        ),
+                        obscureText: true,
+                        enabled: !isLoading,
+                      ),
+                      const SizedBox(height: 16),
 
-                // CHAMP TÉLÉPHONE
-                TextFormField(
-                  controller: _phoneController,
-                  decoration: const InputDecoration(
-                    labelText: 'Téléphone (optionnel)',
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.phone),
-                  ),
-                  keyboardType: TextInputType.phone,
-                  enabled: !isLoading,
-                ),
-                const SizedBox(height: 24),
+                      // CHAMP TÉLÉPHONE
+                      TextFormField(
+                        controller: _phoneController,
+                        decoration: const InputDecoration(
+                          labelText: 'Téléphone (optionnel)',
+                          border: OutlineInputBorder(),
+                          prefixIcon: Icon(Icons.phone),
+                        ),
+                        keyboardType: TextInputType.phone,
+                        enabled: !isLoading,
+                      ),
+                      const SizedBox(height: 24),
 
-                ElevatedButton(
-                  onPressed: isLoading ? null : () => _submitForm(context),
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
+                      ElevatedButton(
+                        onPressed: isLoading ? null : () => _submitForm(context),
+                        style: ElevatedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                        ),
+                        child: isLoading
+                            ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                            : const Text('S\'inscrire'),
+                      ),
+                      const SizedBox(height: 16),
+                      TextButton(
+                        onPressed: isLoading
+                            ? null
+                            : () {
+                          Navigator.pushReplacementNamed(context, '/login');
+                        },
+                        child: const Text('Déjà un compte ? Se connecter'),
+                      ),
+                    ],
                   ),
-                  child: isLoading
-                      ? const SizedBox(
-                    height: 20,
-                    width: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                      : const Text('S\'inscrire'),
                 ),
-                const SizedBox(height: 16),
-                TextButton(
-                  onPressed: isLoading
-                      ? null
-                      : () {
-                    Navigator.pushReplacementNamed(context, '/login');
-                  },
-                  child: const Text('Déjà un compte ? Se connecter'),
-                ),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -242,8 +273,12 @@ class _SignupPageState extends ConsumerState<SignupPage> {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(e.toString().replaceAll('Exception: ', '')),
+            content: Text(
+              e.toString().replaceAll('Exception: ', ''),
+              textAlign: TextAlign.left,
+            ),
             backgroundColor: Colors.red.shade700,
+            behavior: SnackBarBehavior.fixed,
           ),
         );
       }

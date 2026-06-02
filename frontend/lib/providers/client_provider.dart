@@ -121,4 +121,10 @@ class ClientStateNotifier extends AsyncNotifier<List<Reservation>> {
       return false;
     }
   }
+
+  Future<void> refreshReservations() async {
+    state = const AsyncLoading();
+    ref.invalidateSelf();
+    await future;
+  }
 }

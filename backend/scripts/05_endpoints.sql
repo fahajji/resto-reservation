@@ -8,7 +8,7 @@ create type reservation_type as (
                                 datetime timestamp,
                                 number_of_guests int,
                                 status text,
-                                special_resquests text,
+                                special_requests text,
                                 restaurant_name text,
                                 restaurant_city text,
                                 restaurant_address text,
@@ -248,6 +248,7 @@ begin
            or trim(p_search) = ''
            or res.name ilike '%' || trim(p_search) || '%'
            or res.city ilike '%' || trim(p_search) || '%'
+           or res.description ilike '%' || trim(p_search) || '%'
         order by res.name;
 end;
 $$ language plpgsql stable security definer;

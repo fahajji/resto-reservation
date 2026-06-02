@@ -29,19 +29,26 @@ class Reservation {
     required this.email
   });
 
-  factory Reservation.fromJson(Map<String, dynamic> json) => Reservation(
-    id: json['id'] ?? 0,
-    client: json['client'] ?? 0,
-    restaurant: json['restaurant'] ?? 0,
-    datetime: DateTime.parse(json['datetime'] ?? DateTime.now().toIso8601String()),
-    numberOfGuests: json['number_of_guests'] ?? 0,
-    status: json['status'] ?? 'unknown',
-    specialRequests: json['special_requests'],
-    restaurantName: json['restaurant_name'] ?? json['name'] ?? '',
-    restaurantCity: json['restaurant_city'] ?? json['city'] ?? '',
-    restaurantAddress: json['restaurant_address'] ?? json['address'] ?? '',
-    restaurantPhone: json['restaurant_phone'] ?? json['phone'] ?? '',
-    fullName: json['full_name'] ?? json['full_name_client'] ?? json['client_name'] ?? '',
-    email: json['email'] ?? json['email_client'] ?? '',
-  );
+  factory Reservation.fromJson(Map<String, dynamic> json) {
+    final rawRequests = json['special_requests'] as String?;
+    final cleanRequests = (rawRequests == null || rawRequests.trim().isEmpty)
+        ? null
+        : rawRequests.trim();
+
+    return Reservation(
+      id: json['id'] ?? 0,
+      client: json['client'] ?? 0,
+      restaurant: json['restaurant'] ?? 0,
+      datetime: DateTime.parse(json['datetime'] ?? DateTime.now().toIso8601String()),
+      numberOfGuests: json['number_of_guests'] ?? 0,
+      status: json['status'] ?? 'unknown',
+      specialRequests: cleanRequests,
+      restaurantName: json['restaurant_name'] ?? json['name'] ?? '',
+      restaurantCity: json['restaurant_city'] ?? json['city'] ?? '',
+      restaurantAddress: json['restaurant_address'] ?? json['address'] ?? '',
+      restaurantPhone: json['restaurant_phone'] ?? json['phone'] ?? '',
+      fullName: json['full_name'] ?? json['full_name_client'] ?? json['client_name'] ?? '',
+      email: json['email'] ?? json['email_client'] ?? '',
+    );
+  }
 }

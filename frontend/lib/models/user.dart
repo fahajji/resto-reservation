@@ -6,11 +6,11 @@ class User {
   static String? validateFullName(String? fullName) {
     if (fullName == null || fullName.trim().isEmpty) {
       return 'Le nom est requis';
-    } else if (fullName.trim().length < 3) {
-      return 'Le nom complet doit contenir au moins 3 caractères';
-    } else {
-      return null;
     }
+    if (fullName.trim().length < 5) {
+      return 'Le nom complet doit contenir au moins 5 caractères';
+    }
+    return null;
   }
 
   static String? validateEmail(String? email) {
@@ -22,13 +22,13 @@ class User {
 
   static Future<String?> validateFullNameUnicity(String? value) async {
     if (value == null || value.trim().isEmpty) return null;
-    var isAvailable = await SecurityApi.isFullNameAvailable(value.trim());
+    var isAvailable = await Security.checkFullNameAvailable(value.trim());
     return isAvailable ? null : 'Ce nom complet est déjà utilisé';
   }
 
   static Future<String?> validateEmailUnicity(String? value) async {
     if (value == null || value.trim().isEmpty) return null;
-    var isAvailable = await Security.checkEmailAvailable(email: value.trim());
+    var isAvailable = await Security.checkEmailAvailable(value.trim());
     return isAvailable ? null : 'Ce mail est déjà utilisé';
   }
 
@@ -37,6 +37,15 @@ class User {
 
     if (value.length < 8) {
       return 'Le mot de passe doit contenir au moins 8 caractères';
+    }
+    if (!RegExp(r'[0-9]').hasMatch(value)) {
+      return 'Le mot de passe doit contenir au moins un chiffre';
+    }
+    if (!RegExp(r'[A-Z]').hasMatch(value)) {
+      return 'Le mot de passe doit contenir au moins une lettre majuscule';
+    }
+    if (!RegExp(r'[^a-zA-Z0-9]').hasMatch(value)) {
+      return 'Le mot de passe doit contenir au moins un caractère spécial';
     }
     return null;
   }

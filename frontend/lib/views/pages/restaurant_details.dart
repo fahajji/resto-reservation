@@ -7,8 +7,6 @@ import 'package:prbd_2526_g01/providers/simulated_time_provider.dart';
 import 'package:prbd_2526_g01/views/pages/reservation_form.dart';
 import 'package:prbd_2526_g01/views/widgets/simulated_time_banner.dart';
 
-
-
 class RestaurantDetailsPage extends ConsumerStatefulWidget {
   final int restaurantId;
 
@@ -319,6 +317,10 @@ class _RestaurantDetailsPageState extends ConsumerState<RestaurantDetailsPage> {
   }
 
   Widget _buildRowHoraire(String jour, String heures) {
+    if (heures == 'Fermé') {
+      return const SizedBox.shrink();
+    }
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6.0),
       child: Row(

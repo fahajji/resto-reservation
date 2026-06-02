@@ -7,7 +7,6 @@ import 'package:prbd_2526_g01/views/pages/reservation_details.dart';
 import 'package:prbd_2526_g01/views/pages/search_restaurants.dart';
 import 'package:prbd_2526_g01/views/widgets/simulated_time_banner.dart';
 
-
 class HomeClientPage extends ConsumerStatefulWidget {
   const HomeClientPage({super.key});
 
@@ -18,10 +17,28 @@ class HomeClientPage extends ConsumerStatefulWidget {
 class _HomeClientPageState extends ConsumerState<HomeClientPage> {
   String _selectedFilter = 'pending';
 
+  String _getEmptyMessageLabel() {
+    switch (_selectedFilter) {
+      case 'pending':
+        return 'en attente';
+      case 'confirmed':
+        return 'confirmée';
+      case 'completed':
+        return 'terminée';
+      case 'cancelled':
+        return 'annulée';
+      default:
+        return '';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final reservationsAsync = ref.watch(clientStateProvider);
     final theme = Theme.of(context);
+
+    final securityNotifier = ref.watch(securityProvider.notifier);
+    final String userName = securityNotifier.loggedUser ?? 'Client';
 
     return Scaffold(
       appBar: AppBar(
@@ -30,20 +47,25 @@ class _HomeClientPageState extends ConsumerState<HomeClientPage> {
         actions: [
           IconButton(
             icon: const Icon(Icons.search),
-            onPressed: () {Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => SearchRestaurantsPage(),
-              ),
-            );},
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const SearchRestaurantsPage(),
+                ),
+              );
+            },
           ),
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Rafraîchir',
-            onPressed: () => ref.invalidate(clientStateProvider),
+            onPressed: () async {
+              await ref.read(clientStateProvider.notifier).refreshReservations();
+            },
           ),
           IconButton(
             icon: const Icon(Icons.logout),
+            tooltip: 'Déconnexion ($userName)',
             onPressed: () {
               ref.read(securityProvider.notifier).logout();
               Navigator.pushReplacementNamed(context, '/login');
@@ -117,11 +139,42 @@ class _HomeClientPageState extends ConsumerState<HomeClientPage> {
                       : reservations.where((r) => r.status == _selectedFilter).toList();
 
                   if (filteredList.isEmpty) {
-                    return const Center(child: Text("Aucune réservation trouvée."));
+                    final filterLabel = _getEmptyMessageLabel();
+                    return Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.calendar_today_outlined,
+                            size: 80,
+                            color: Colors.grey.shade400,
+                          ),
+                          const SizedBox(height: 24),
+                          Text(
+                            _selectedFilter == 'all'
+                                ? "Aucune réservation"
+                                : "Aucune réservation $filterLabel",
+                            style: TextStyle(
+                              fontSize: 18,
+                              color: Colors.grey.shade600,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            "Créez votre première réservation !",
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: Colors.grey.shade400,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
                   }
 
                   return ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                     itemCount: filteredList.length,
                     itemBuilder: (context, index) {
                       final res = filteredList[index];
@@ -157,7 +210,7 @@ class _HomeClientPageState extends ConsumerState<HomeClientPage> {
                             Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (context) => ReservationDetailsPage(reservationId: res.id)
+                                builder: (context) => ReservationDetailsPage(reservationId: res.id),
                               ),
                             );
                           },
@@ -184,13 +237,13 @@ class _HomeClientPageState extends ConsumerState<HomeClientPage> {
                                           const Icon(Icons.access_time, size: 14, color: Colors.grey),
                                           const SizedBox(width: 4),
                                           Text(
-                                              '${DateFormat('E dd/MM/yyyy', 'fr_FR').format(res.datetime)} à ${DateFormat('HH:mm', 'fr_FR').format(res.datetime)}',
+                                            '${DateFormat('E dd/MM/yyyy', 'fr_FR').format(res.datetime)} à ${DateFormat('HH:mm', 'fr_FR').format(res.datetime)}',
                                             style: const TextStyle(fontSize: 13),
                                           ),
                                           const SizedBox(width: 12),
                                           const Icon(Icons.people, size: 14, color: Colors.grey),
                                           const SizedBox(width: 4),
-                                          Text('${res.numberOfGuests}'),
+                                          Text('${res.numberOfGuests} convives'),
                                         ],
                                       ),
                                     ],
@@ -217,7 +270,7 @@ class _HomeClientPageState extends ConsumerState<HomeClientPage> {
           Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (context) => SearchRestaurantsPage(),
+              builder: (context) => const SearchRestaurantsPage(),
             ),
           );
         },

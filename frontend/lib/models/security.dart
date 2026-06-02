@@ -16,29 +16,29 @@ class Security {
     return token;
   }
 
-  static Future<bool> checkFullNameAvailable({String? email}) async {
+  static Future<bool> checkFullNameAvailable(String fullName) async {
     final response = await ApiClient.post(
       'is_full_name_available',
-      body: json.encode({'email': email}),
+      body: json.encode({'full_name': fullName}),
       anonymous: true,
     );
-    final dynamic body = json.decode(response.body);
     if (response.statusCode != 200) {
-      throw Exception('Failed to validate email\n\n${body['message']}');
+      final dynamic body = json.decode(response.body);
+      throw Exception('Failed to validate full name\n\n${body['message']}');
     }
-    return body;
+    return json.decode(response.body) as bool;
   }
 
-  static Future<bool> checkEmailAvailable({String? email}) async {
+  static Future<bool> checkEmailAvailable(String email) async {
     final response = await ApiClient.post(
       'is_email_available',
       body: json.encode({'email': email}),
       anonymous: true,
     );
-    final dynamic body = json.decode(response.body);
     if (response.statusCode != 200) {
+      final dynamic body = json.decode(response.body);
       throw Exception('Failed to validate email\n\n${body['message']}');
     }
-    return body;
+    return json.decode(response.body) as bool;
   }
 }

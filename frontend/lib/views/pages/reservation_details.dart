@@ -195,7 +195,10 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsPage>
                               const Icon(Icons.location_on, size: 16, color: Colors.grey),
                               const SizedBox(width: 4),
                               Expanded(
-                                child: Text(reservation.restaurantAddress, style: TextStyle(color: Colors.grey[600])),
+                                child: Text(
+                                  '${reservation.restaurantAddress}, ${reservation.restaurantCity}',
+                                  style: TextStyle(color: Colors.grey[600]),
+                                ),
                               ),
                             ],
                           ),
@@ -230,7 +233,8 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsPage>
                             children: [
                               const Icon(Icons.people, size: 20),
                               const SizedBox(width: 8),
-                              Text('Nombre de convives: ${reservation.numberOfGuests}'),
+                              // 💡 Affichage avec le mot "convives"
+                              Text('Nombre de convives: ${reservation.numberOfGuests} convives'),
                             ],
                           ),
                           const SizedBox(height: 8),
@@ -242,7 +246,8 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsPage>
                               _buildStatusChip(reservation.status),
                             ],
                           ),
-                          if (reservation.specialRequests != null && reservation.specialRequests!.trim().isNotEmpty) ...[
+
+                          if (reservation.specialRequests != null) ...[
                             const SizedBox(height: 16),
                             const Divider(),
                             const SizedBox(height: 8),
@@ -254,68 +259,71 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsPage>
                       ),
                     ),
                   ),
-                  const SizedBox(height: 24),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ElevatedButton.icon(
-                          onPressed: !isEditable ? null : () async {
-                            try {
-                              showDialog(
-                                context: context,
-                                barrierDismissible: false,
-                                builder: (context) => const Center(child: CircularProgressIndicator()),
-                              );
 
-                              final restaurant = await ref.read(clientStateProvider.notifier)
-                                  .getRestaurantById(reservation.restaurant);
+                  if (isEditable) ...[
+                    const SizedBox(height: 24),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            onPressed: () async {
+                              try {
+                                showDialog(
+                                  context: context,
+                                  barrierDismissible: false,
+                                  builder: (context) => const Center(child: CircularProgressIndicator()),
+                                );
 
-                              if (context.mounted) {
-                                Navigator.pop(context);
+                                final restaurant = await ref.read(clientStateProvider.notifier)
+                                    .getRestaurantById(reservation.restaurant);
 
-                                if (restaurant != null) {
-                                  await Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) => ReservationEditPage(
-                                        restaurant: restaurant,
-                                        reservation: reservation,
+                                if (context.mounted) {
+                                  Navigator.pop(context);
+
+                                  if (restaurant != null) {
+                                    await Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (context) => ReservationEditPage(
+                                          restaurant: restaurant,
+                                          reservation: reservation,
+                                        ),
                                       ),
-                                    ),
-                                  );
+                                    );
 
-                                  setState(() {
-                                    _loadReservation();
-                                  });
-                                } else {
+                                    setState(() {
+                                      _loadReservation();
+                                    });
+                                  } else {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(content: Text('Impossible de récupérer les données du restaurant.')),
+                                    );
+                                  }
+                                }
+                              } catch (e) {
+                                if (context.mounted) {
+                                  Navigator.pop(context);
                                   ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('Impossible de récupérer les données du restaurant.')),
+                                    SnackBar(content: Text('Erreur : $e'), backgroundColor: Colors.red),
                                   );
                                 }
                               }
-                            } catch (e) {
-                              if (context.mounted) {
-                                Navigator.pop(context);
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text('Erreur : $e'), backgroundColor: Colors.red),
-                                );
-                              }
-                            }
-                          },
-                          icon: const Icon(Icons.edit),
-                          label: const Text('Modifier'),
+                            },
+                            icon: const Icon(Icons.edit),
+                            label: const Text('Modifier'),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: !isEditable ? null : () => _confirmAndCancelReservation(context),
-                          icon: const Icon(Icons.cancel),
-                          label: const Text('Annuler'),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () => _confirmAndCancelReservation(context),
+                            icon: const Icon(Icons.cancel),
+                            label: const Text('Annuler'),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),

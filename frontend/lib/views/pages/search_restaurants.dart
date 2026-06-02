@@ -16,7 +16,7 @@ class SearchRestaurantsPage extends ConsumerStatefulWidget {
 }
 
 class _SearchRestaurantsPageState extends ConsumerState<SearchRestaurantsPage> {
-  static const int _maxRestaurantsLimit = 4;
+  static const int _maxRestaurantsLimit = 5;
 
   final TextEditingController _searchController = TextEditingController();
   Timer? _debounce;
@@ -24,8 +24,6 @@ class _SearchRestaurantsPageState extends ConsumerState<SearchRestaurantsPage> {
   List<Restaurant> _allFetchedRestaurants = [];
   bool _isLoading = false;
   String _errorMessage = '';
-
-  final DateTime _simulatedTime = DateTime(2024, 12, 4, 16, 0);
 
   @override
   void initState() {

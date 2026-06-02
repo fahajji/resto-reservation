@@ -1,15 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:prbd_2526_g01/core/tools/validating_text_editing_controller.dart';
-import 'package:prbd_2526_g01/core/widgets/dialog_box.dart';
 import 'package:prbd_2526_g01/models/user.dart';
 import 'package:prbd_2526_g01/providers/security_provider.dart';
 import 'package:prbd_2526_g01/views/widgets/debug_panel.dart';
 import 'package:prbd_2526_g01/views/widgets/simulated_time_banner.dart';
 
-
-
 class LoginPage extends ConsumerStatefulWidget {
+  const LoginPage({super.key});
+
   @override
   ConsumerState<LoginPage> createState() => _LoginPageState();
 }
@@ -31,6 +30,32 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     super.initState();
   }
 
+  void _showErrorSnackBar(BuildContext context, String message) {
+    ScaffoldMessenger.of(context).clearSnackBars();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          message,
+          textAlign: TextAlign.left,
+          style: const TextStyle(
+            color: Colors.white,
+          ),
+        ),
+        backgroundColor: Colors.redAccent,
+        duration: const Duration(seconds: 3),
+        behavior: SnackBarBehavior.fixed,
+      ),
+    );
+  }
+
+  void _refreshPage() {
+    setState(() {
+      _emailController.clear();
+      _passwordController.clear();
+    });
+    ScaffoldMessenger.of(context).clearSnackBars();
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -43,7 +68,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Rafraîchir les données',
-            onPressed: () {},
+            onPressed: _refreshPage,
           ),
         ],
         elevation: 2,
@@ -95,11 +120,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                         autovalidateMode: AutovalidateMode.onUserInteraction,
                         controller: _emailController,
                         onFieldSubmitted: (_) => _submitForm(context),
-                        decoration: InputDecoration(
+                        decoration: const InputDecoration(
                           labelText: 'Email',
                           border: OutlineInputBorder(),
                           prefixIcon: Icon(Icons.email),
-                          errorText: _emailController.errorText,
                         ),
                         keyboardType: TextInputType.emailAddress,
                       ),
@@ -108,11 +132,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                         autovalidateMode: AutovalidateMode.onUserInteraction,
                         controller: _passwordController,
                         onFieldSubmitted: (_) => _submitForm(context),
-                        decoration: InputDecoration(
+                        decoration: const InputDecoration(
                           labelText: 'Mot de passe',
                           border: OutlineInputBorder(),
                           prefixIcon: Icon(Icons.lock),
-                          errorText: _passwordController.errorText,
                         ),
                         obscureText: true,
                       ),
@@ -138,7 +161,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             ),
             DebugPanel(
               loginAction: _login,
-              users: ['ben', 'boris', 'geo', 'admin'],
+              users: const ['ben', 'boris', 'geo', 'admin'],
               resetAction: () async {
                 await ref.read(securityProvider.notifier).resetDatabase();
               },
@@ -157,22 +180,12 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   }
 
   void _submitForm(BuildContext context) {
-    if (!_validateForm()) {
-      return;
-    }
     _login(context, _emailController.text, password: _passwordController.text);
   }
 
-  bool _validateForm() {
-    _emailController.validate();
-    _passwordController.validate();
-    return _isFormValid;
-  }
-
-  bool get _isFormValid =>
-      _emailController.isValid == true && _passwordController.isValid == true;
-
   void _login(BuildContext context, String mail, {String? password}) async {
+    ScaffoldMessenger.of(context).clearSnackBars();
+
     await ref.read(securityProvider.notifier).login(mail, password ?? mail);
     var securityState = ref.read(securityProvider);
 
@@ -187,14 +200,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           Navigator.pushReplacementNamed(context, '/home');
         }
       },
-      error: (error, _) => DialogBox(
-        title: 'Login failed',
-        message: 'Bad email and/or password!',
-        actions: ['OK'],
-      ).show(context),
+      error: (error, _) {
+        _showErrorSnackBar(context, 'Email ou mot de passe incorrect');
+      },
       loading: () {},
     );
   }
 }
-
-
