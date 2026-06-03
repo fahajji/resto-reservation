@@ -74,7 +74,8 @@ class ServiceApi {
   }
 
   static Future<Map<String, dynamic>> updateServiceCheckImpact({
-    required int serviceId,
+    required int? serviceId,
+    required int restaurantId,
     required int newDay,
     required String newStart,
     required String newEnd,
@@ -84,7 +85,8 @@ class ServiceApi {
       final response = await ApiClient.post(
         'update_service_check_impact',
         body: jsonEncode({
-          'p_service_id': serviceId,
+          'p_service_id': (serviceId == 0 || serviceId == null) ? null : serviceId,
+          'p_restaurant_id': restaurantId,
           'p_new_day': newDay,
           'p_new_start': newStart,
           'p_new_end': newEnd,
@@ -94,19 +96,17 @@ class ServiceApi {
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         final data = jsonDecode(response.body);
-
         if (data is List && data.isNotEmpty) {
           return Map<String, dynamic>.from(data.first);
         }
         return Map<String, dynamic>.from(data);
       } else {
         debugPrint('🚨 Erreur HTTP backend : ${response.statusCode} - ${response.body}');
-        throw Exception('Impossible de modifier le service.');
+        throw Exception('Impossible d\'enregistrer le service.');
       }
     } catch (e, st) {
       debugPrint('Erreur updateServiceCheckImpact: $e\n$st');
       rethrow;
     }
   }
-
 }

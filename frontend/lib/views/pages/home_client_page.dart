@@ -231,7 +231,19 @@ class _HomeClientPageState extends ConsumerState<HomeClientPage> {
                                         res.restaurantName,
                                         style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                                       ),
-                                      const SizedBox(height: 8),
+                                      const SizedBox(height: 4),
+                                      Row(
+                                        children: [
+                                          const Icon(Icons.place, size: 16, color: Colors.grey),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            res.restaurantCity,
+                                            style: const TextStyle(fontSize: 13, color: Colors.grey),
+                                          ),
+                                        ],
+                                      ),
+
+                                      const SizedBox(height: 6),
                                       Row(
                                         children: [
                                           const Icon(Icons.access_time, size: 14, color: Colors.grey),

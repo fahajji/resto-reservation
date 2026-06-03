@@ -128,7 +128,7 @@ class DebugPanel extends StatelessWidget {
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                            content: Text('Base de données réinitialisée avec succès !'),
+                            content: Text('Base de données réinitialisée avec succès'),
                             backgroundColor: Colors.green,
                           ),
                         );

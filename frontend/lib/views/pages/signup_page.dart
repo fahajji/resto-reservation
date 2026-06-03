@@ -168,7 +168,7 @@ class _SignupPageState extends ConsumerState<SignupPage> {
                         controller: _emailController,
                         autovalidateMode: AutovalidateMode.onUserInteraction,
                         decoration: InputDecoration(
-                          labelText: 'Email (*)',
+                          labelText: 'Email',
                           border: const OutlineInputBorder(),
                           prefixIcon: const Icon(Icons.email),
                           errorText: _emailController.errorText,
@@ -178,13 +178,12 @@ class _SignupPageState extends ConsumerState<SignupPage> {
                       ),
                       const SizedBox(height: 16),
 
-                      // CHAMP MOT DE PASSE
                       TextFormField(
                         controller: _passwordController,
                         focusNode: _passwordFocusNode,
                         autovalidateMode: AutovalidateMode.onUserInteraction,
                         decoration: InputDecoration(
-                          labelText: 'Mot de passe (*)',
+                          labelText: 'Mot de passe',
                           border: const OutlineInputBorder(),
                           prefixIcon: const Icon(Icons.lock),
                           errorText: _passwordController.errorText,
@@ -194,12 +193,11 @@ class _SignupPageState extends ConsumerState<SignupPage> {
                       ),
                       const SizedBox(height: 16),
 
-                      // CHAMP CONFIRMER MOT DE PASSE
                       TextFormField(
                         controller: _confirmPasswordController,
                         autovalidateMode: AutovalidateMode.onUserInteraction,
                         decoration: InputDecoration(
-                          labelText: 'Confirmer le mot de passe (*)',
+                          labelText: 'Confirmer le mot de passe',
                           border: const OutlineInputBorder(),
                           prefixIcon: const Icon(Icons.lock_outline),
                           errorText: _confirmPasswordController.errorText,

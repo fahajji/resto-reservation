@@ -14,7 +14,8 @@ create type reservation_type as (
                                 restaurant_address text,
                                 restaurant_phone text,
                                 full_name_client text,
-                                email_client text
+                                email_client text,
+                                phone_client text
                                 );
 
 create type restaurant_type as (
@@ -122,7 +123,8 @@ begin
         null::text as restaurant_address,
         null::text as restaurant_phone,
         null::text as full_name_client,
-        null::text as email_client
+        null::text as email_client,
+        null::text as phone_client
     from reservations r
     join restaurants res on r.restaurant = res.id
     where r.client = current_user_id
@@ -265,10 +267,12 @@ create type available_slot_type as (
                                        reason text
                                    );
 
+-- 3. On crée la fonction avec le paramètre d'exclusion optionnel
 create or replace function get_available_slots(
     p_restaurant_id int,
     p_date date,
-    p_num_guests int
+    p_num_guests int,
+    p_exclude_reservation_id int default null -- 💡 Gère l'add (null) et l'edit (id)
 ) returns setof available_slot_type as $$
 declare
     v_client_id int := auth.id();
@@ -280,16 +284,34 @@ declare
     v_already_booked boolean;
     v_total_capacity int;
     v_occupied_seats int;
-    v_has_capacity boolean;
 begin
     select (slot_duration || ' minutes')::interval into v_slot_duration
     from restaurants where id = p_restaurant_id;
 
     v_day_of_week := extract(isodow from p_date);
 
+    -- Capacité maximale physique globale du restaurant
     select coalesce(sum(t.capacity), 0) into v_total_capacity
     from tables t
     where t.restaurant = p_restaurant_id;
+
+    -- Calcul des places occupées sur TOUTE LA JOURNÉE (en excluant la résa en cours d'édition)
+    select coalesce(sum(res.number_of_guests), 0) into v_occupied_seats
+    from reservations res
+    where res.restaurant = p_restaurant_id
+      and res.datetime::date = p_date
+      and res.status in ('pending', 'confirmed')
+      and (p_exclude_reservation_id is null or res.id != p_exclude_reservation_id);
+
+    -- Vérification de doublon pour ce jour-là (en excluant la résa en cours d'édition)
+    select exists (
+        select 1 from reservations r
+        where r.client = v_client_id
+          and r.restaurant = p_restaurant_id
+          and r.status in ('pending', 'confirmed')
+          and r.datetime::date = p_date
+          and (p_exclude_reservation_id is null or r.id != p_exclude_reservation_id)
+    ) into v_already_booked;
 
     for v_service_record in (
         select start_time, end_time from services
@@ -304,31 +326,15 @@ begin
                                             ) as c
             ) loop
 
-                    v_slot_timestamp := p_date + v_rec.slot;
-
-                    select exists (
-                        select 1 from reservations r
-                        where r.client = v_client_id
-                          and r.restaurant = p_restaurant_id
-                          and r.status in ('pending', 'confirmed')
-                          and r.datetime::date = p_date
-                    ) into v_already_booked;
-
                     if v_already_booked then
-                        return next (v_rec.slot, false, 'ALREADY_BOOKED'::text);
+                        return next (v_rec.slot, false, 'ALREADY_BOOKED_TODAY_' || v_total_capacity);
                         continue;
                     end if;
 
-                    select coalesce(sum(res.number_of_guests), 0) into v_occupied_seats
-                    from reservations res
-                    where res.restaurant = p_restaurant_id
-                      and res.datetime = v_slot_timestamp
-                      and res.status in ('pending', 'confirmed');
-
                     if (v_total_capacity - v_occupied_seats) >= p_num_guests then
-                        return next (v_rec.slot, true, 'OK'::text);
+                        return next (v_rec.slot, true, 'OK_' || v_total_capacity);
                     else
-                        return next (v_rec.slot, false, 'NO_CAPACITY'::text);
+                        return next (v_rec.slot, false, 'NO_CAPACITY_' || v_total_capacity);
                     end if;
 
                 end loop;
@@ -336,7 +342,7 @@ begin
 end;
 $$ language plpgsql stable security definer;
 
-grant execute on function get_available_slots(int, date, int) to authenticated;
+grant execute on function get_available_slots(int, date, int, int) to authenticated;
 
 
 /**************************************************************
@@ -572,7 +578,8 @@ begin
             res.address::text,
             res.phone::text,
             u.full_name::text,
-            null::text as email
+            null::text as email,
+            u.phone::text as phone_client
         from reservations r
                  join restaurants res on r.restaurant = res.id
                  join users u on r.client = u.id
@@ -640,7 +647,8 @@ begin
             res.address::text,
             res.phone::text,
             coalesce(u.full_name, 'Client Anonyme')::text,
-            coalesce(u.email, '')::text
+            coalesce(u.email, '')::text,
+            coalesce(u.phone, '')::text as phone_client
         from reservations r
                  join restaurants res on r.restaurant = res.id
                  join users u on r.client = u.id
@@ -684,10 +692,10 @@ begin
                 from reservation_tables rt
                          join reservations r on rt.reservation = r.id
                 where rt."table" = t.id
-                  and r.restaurant = v_restaurant_id
-                  and r.datetime = v_res_datetime
                   and r.id != p_reservation_id
-                  and r.status in ('confirmed', 'completed')
+                  and r.status in ('confirmed'::status_type, 'completed'::status_type)
+                  and r.datetime::date = v_res_datetime::date
+                  and abs(extract(epoch from (r.datetime - v_res_datetime)) / 60) < 120
             ) as is_occupied,
             null::boolean,
             null::int
@@ -700,9 +708,8 @@ $$ language plpgsql stable security definer;
 
 grant execute on function get_tables_with_availability(int) to authenticated;
 
-
 /**************************************************************
-  Function get_tables_with_availability
+  Function confirm_and_assign_tables
  **************************************************************/
 
 create or replace function confirm_and_assign_tables(p_reservation_id int, p_table_ids int[])
@@ -721,25 +728,20 @@ begin
         raise exception 'Accès refusé : vous n''êtes pas le manager de ce restaurant.';
     end if;
 
-    update reservations
-    set status = 'confirmed'::status_type
-    where id = p_reservation_id;
-
     delete from reservation_tables where reservation = p_reservation_id;
 
     foreach v_table_id in array p_table_ids loop
             insert into reservation_tables (reservation, "table")
             values (p_reservation_id, v_table_id);
         end loop;
+
+    update reservations
+    set status = 'confirmed'::status_type
+    where id = p_reservation_id;
 end;
 $$ language plpgsql volatile security definer;
 
 grant execute on function confirm_and_assign_tables(int, int[]) to authenticated;
-
-
-/**************************************************************
-  Function cancel_reservation_by_manager
- **************************************************************/
 
 create or replace function cancel_reservation_by_manager(p_reservation_id int)
     returns void as $$
@@ -901,6 +903,7 @@ grant execute on function delete_service(int) to authenticated;
 
 create or replace function update_service_check_impact(
     p_service_id int,
+    p_restaurant_id int,
     p_new_day int,
     p_new_start time,
     p_new_end time,
@@ -911,36 +914,43 @@ create or replace function update_service_check_impact(
                       is_updated boolean
                   ) as $$
 declare
-    v_restaurant_id int;
+    v_restaurant_id int := p_restaurant_id;
     v_old_day int;
     v_old_start time;
     v_old_end time;
     v_count int := 0;
 begin
-    select restaurant, day_of_week, start_time, end_time
-    into v_restaurant_id, v_old_day, v_old_start, v_old_end
-    from services
-    where id = p_service_id;
+    if p_service_id is not null and p_service_id > 0 then
+        select restaurant, day_of_week, start_time, end_time
+        into v_restaurant_id, v_old_day, v_old_start, v_old_end
+        from services
+        where id = p_service_id;
 
-    select count(*)::int into v_count
-    from reservations r
-    where r.restaurant = v_restaurant_id
-      and r.status in ('pending', 'confirmed')
-      and extract(isodow from r.datetime) = v_old_day
-      and r.datetime::time >= v_old_start
-      and r.datetime::time < v_old_end
-      and (
-        extract(isodow from r.datetime) != p_new_day
-            or r.datetime::time < p_new_start
-            or r.datetime::time >= p_new_end
-        );
+        select count(*)::int into v_count
+        from reservations r
+        where r.restaurant = v_restaurant_id
+          and r.status in ('pending', 'confirmed')
+          and extract(isodow from r.datetime) = v_old_day
+          and r.datetime::time >= v_old_start
+          and r.datetime::time < v_old_end
+          and (
+            extract(isodow from r.datetime) != p_new_day
+                or r.datetime::time < p_new_start
+                or r.datetime::time >= p_new_end
+            );
+    end if;
 
     if v_count = 0 or p_force = true then
-        update services
-        set day_of_week = p_new_day,
-            start_time = p_new_start,
-            end_time = p_new_end
-        where id = p_service_id;
+        if p_service_id is not null and p_service_id > 0 then
+            update services
+            set day_of_week = p_new_day,
+                start_time = p_new_start,
+                end_time = p_new_end
+            where id = p_service_id;
+        else
+            insert into services (restaurant, day_of_week, start_time, end_time)
+            values (v_restaurant_id, p_new_day, p_new_start, p_new_end);
+        end if;
 
         return query select v_count, true;
     else
@@ -949,8 +959,12 @@ begin
 end;
 $$ language plpgsql volatile security definer;
 
-grant execute on function update_service_check_impact(int, int, time, time, boolean) to authenticated;
+grant execute on function update_service_check_impact(int, int, int, time, time, boolean) to authenticated;
 
+
+/**************************************************************
+  Function get_restaurant_tables
+ **************************************************************/
 
 create or replace function get_restaurant_tables(p_restaurant_id int)
     returns setof table_type as $$

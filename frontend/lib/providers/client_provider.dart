@@ -74,6 +74,7 @@ class ClientStateNotifier extends AsyncNotifier<List<Reservation>> {
     required int restaurantId,
     required DateTime date,
     required int numGuests,
+    int? reservationId,
   }) async {
     final String formattedDate = DateFormat('yyyy-MM-dd').format(date);
 
@@ -81,6 +82,7 @@ class ClientStateNotifier extends AsyncNotifier<List<Reservation>> {
       restaurantId: restaurantId,
       date: formattedDate,
       numGuests: numGuests,
+      reservationId: reservationId,
     );
 
     return response;

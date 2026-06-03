@@ -1,5 +1,4 @@
 import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -30,7 +29,9 @@ class _ReservationEditState extends ConsumerState<ReservationEditPage> {
   late DateTime _selectedDate;
   late int _numGuests;
   String? _selectedSlot;
-  bool _isSlotOverbooked = false;
+  bool _hasExistingReservationToday = false;
+
+  int _maxRestaurantCapacity = 20;
 
   late Future<List<Map<String, dynamic>>> _slotsFuture;
   Timer? _debounceTimer;
@@ -47,9 +48,11 @@ class _ReservationEditState extends ConsumerState<ReservationEditPage> {
     _numGuests = widget.reservation.numberOfGuests;
     _specialRequestsController.text = widget.reservation.specialRequests ?? '';
 
-    _selectedSlot = DateFormat('HH:mm:ss').format(widget.reservation.datetime);
+    // Extraction du créneau d'origine nettoyé (HH:mm)
+    final originalTime = DateFormat('HH:mm').format(widget.reservation.datetime);
+    _selectedSlot = originalTime;
 
-    _refreshSlots();
+    _refreshSlots(keepSelectedSlot: true);
   }
 
   @override
@@ -59,16 +62,17 @@ class _ReservationEditState extends ConsumerState<ReservationEditPage> {
     super.dispose();
   }
 
-  void _refreshSlots({bool keepSelectedSlot = true}) {
+  void _refreshSlots({bool keepSelectedSlot = false}) {
     setState(() {
       if (!keepSelectedSlot) {
         _selectedSlot = null;
-        _isSlotOverbooked = false;
+        _hasExistingReservationToday = false;
       }
       _slotsFuture = ref.read(clientStateProvider.notifier).loadAvailableSlots(
         restaurantId: widget.restaurant.id,
         date: _selectedDate,
         numGuests: _numGuests,
+        reservationId: widget.reservation.id, // Reçu de l'API adapté pour ignorer le doublon de soi-même
       );
     });
   }
@@ -89,13 +93,13 @@ class _ReservationEditState extends ConsumerState<ReservationEditPage> {
       setState(() {
         _selectedDate = DateTime(picked.year, picked.month, picked.day);
       });
-      _refreshSlots(keepSelectedSlot: false);
+      _refreshSlots();
     }
   }
 
   void _onGuestsChanged(int delta) {
     final newValue = _numGuests + delta;
-    if (newValue < 1 || newValue > 20) return;
+    if (newValue < 1 || newValue > _maxRestaurantCapacity) return;
 
     setState(() {
       _numGuests = newValue;
@@ -117,7 +121,7 @@ class _ReservationEditState extends ConsumerState<ReservationEditPage> {
     setState(() {
       _selectedDate = newDate;
     });
-    _refreshSlots(keepSelectedSlot: false);
+    _refreshSlots();
   }
 
   bool _isMinDate() {
@@ -127,9 +131,10 @@ class _ReservationEditState extends ConsumerState<ReservationEditPage> {
   }
 
   Future<void> _submitUpdate() async {
-    if (!_formKey.currentState!.validate()) {
+    if (!_formKey.currentState!.validate() || _hasExistingReservationToday) {
       return;
     }
+
     if (_selectedSlot == null) return;
 
     final globalSimulatedTime = ref.read(referenceTimeProvider);
@@ -138,9 +143,7 @@ class _ReservationEditState extends ConsumerState<ReservationEditPage> {
       final bool? proceed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(28),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
           title: const Text(
             'Modifier une réservation confirmée',
             style: TextStyle(fontWeight: FontWeight.w500, fontSize: 20),
@@ -153,21 +156,12 @@ class _ReservationEditState extends ConsumerState<ReservationEditPage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text(
-                'Annuler',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
-              ),
+              child: const Text('Annuler', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
             ),
             TextButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text(
-                'Continuer',
-                style: TextStyle(
-                  color: Color(0xFFFF4D4F),
-                  fontSize: 16,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
+              style: TextButton.styleFrom(foregroundColor: const Color(0xFFFF4D4F)),
+              child: const Text('Continuer', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
             ),
           ],
         ),
@@ -196,13 +190,12 @@ class _ReservationEditState extends ConsumerState<ReservationEditPage> {
       if (success && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Réservation modifiée avec succès !'),
+            content: Text('Réservation modifiée avec succès'),
             backgroundColor: Colors.green,
           ),
         );
 
         ref.invalidate(clientStateProvider);
-
         Navigator.pop(context);
       }
     } catch (e) {
@@ -284,6 +277,8 @@ class _ReservationEditState extends ConsumerState<ReservationEditPage> {
                                   ],
                                 ),
                               ),
+                              const Icon(Icons.chevron_right, color: Colors.black54),
+                              const SizedBox(width: 8),
                             ],
                           ),
                         ),
@@ -328,29 +323,69 @@ class _ReservationEditState extends ConsumerState<ReservationEditPage> {
 
                       if (!hasServices) {
                         return _buildAlertBox('Le restaurant est fermé ce jour-là.', Colors.orange);
-                      } else {
-                        return _buildAlertBox('Vous avez déjà une réservation couvrant tous les services de ce jour.', Colors.blue);
                       }
                     }
 
+                    // Sélection par défaut du premier créneau si aucun n'est actif
+                    if (_selectedSlot == null && slots.isNotEmpty && !_hasExistingReservationToday) {
+                      final firstSlot = slots.first['slot_time'] as String? ?? '';
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted) {
+                          setState(() => _selectedSlot = firstSlot.length >= 5 ? firstSlot.substring(0, 5) : firstSlot);
+                        }
+                      });
+                    }
+
+                    int detectedMaxCapacity = _maxRestaurantCapacity;
                     bool currentSlotIsOverbooked = false;
-                    if (_selectedSlot != null) {
+                    bool doubleBookingDetected = false;
+
+                    if (slots.isNotEmpty) {
+                      final firstReason = slots.first['reason'] as String? ?? '';
+                      if (firstReason.contains('_')) {
+                        final capacityPart = firstReason.split('_').last;
+                        detectedMaxCapacity = int.tryParse(capacityPart) ?? _maxRestaurantCapacity;
+                      }
+
+                      if (firstReason.startsWith('ALREADY_BOOKED_TODAY')) {
+                        doubleBookingDetected = true;
+                      }
+                    }
+
+                    // 💡 CALCUL DIRECT : On détermine la surréservation à la volée pendant le build !
+                    if (_selectedSlot != null && !doubleBookingDetected) {
                       final currentSlotData = slots.firstWhere(
-                            (s) => (s['slot_time'] as String).substring(0, 5) == _selectedSlot!.substring(0, 5),
+                            (s) {
+                          final String slotTime = s['slot_time'] as String? ?? '';
+                          final String cleanSlot = slotTime.length >= 5 ? slotTime.substring(0, 5) : slotTime;
+                          final String cleanTarget = _selectedSlot!.length >= 5 ? _selectedSlot!.substring(0, 5) : _selectedSlot!;
+                          return cleanSlot == cleanTarget;
+                        },
                         orElse: () => <String, dynamic>{},
                       );
-                      if (currentSlotData.isNotEmpty && currentSlotData['is_available'] == false) {
-                        currentSlotIsOverbooked = true;
+
+                      if (currentSlotData.isNotEmpty) {
+                        final String reason = currentSlotData['reason'] ?? '';
+                        if (currentSlotData['is_available'] == false && reason.startsWith('NO_CAPACITY')) {
+                          currentSlotIsOverbooked = true; // 💡 Calculé en local instantanément
+                        }
                       }
                     }
 
+                    // On utilise le Callback post-cadre UNIQUEMENT pour synchroniser la jauge max et le doublon
                     WidgetsBinding.instance.addPostFrameCallback((_) {
-                      if (mounted && _isSlotOverbooked != currentSlotIsOverbooked) {
-                        setState(() {
-                          _isSlotOverbooked = currentSlotIsOverbooked;
-                        });
+                      if (!mounted) return;
+                      if (detectedMaxCapacity != _maxRestaurantCapacity) {
+                        setState(() => _maxRestaurantCapacity = detectedMaxCapacity);
+                      }
+                      if (_hasExistingReservationToday != doubleBookingDetected) {
+                        setState(() => _hasExistingReservationToday = doubleBookingDetected);
                       }
                     });
+
+                    if (doubleBookingDetected) {
+                      return _buildAlertBox('Vous avez déjà réservé tous les services de ce jour-là.', Colors.orange);
+                    }
 
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -364,19 +399,27 @@ class _ReservationEditState extends ConsumerState<ReservationEditPage> {
                           spacing: 8.0,
                           runSpacing: 8.0,
                           children: slots.map((slot) {
-                            final String timeLabel = (slot['slot_time'] as String).substring(0, 5);
-                            final bool isSelected = _selectedSlot != null && _selectedSlot!.startsWith(timeLabel);
+                            final String timeLabel = (slot['slot_time'] as String? ?? '').length >= 5
+                                ? (slot['slot_time'] as String).substring(0, 5)
+                                : '';
+
+                            final String cleanTarget = _selectedSlot != null && _selectedSlot!.length >= 5
+                                ? _selectedSlot!.substring(0, 5)
+                                : (_selectedSlot ?? '');
+
+                            final bool isSelected = timeLabel.isNotEmpty && timeLabel == cleanTarget;
 
                             return InkWell(
-                              onTap: () => setState(() => _selectedSlot = slot['slot_time']),
+                              onTap: () => setState(() {
+                                final String slotTime = slot['slot_time'] as String? ?? '';
+                                _selectedSlot = slotTime.length >= 5 ? slotTime.substring(0, 5) : slotTime;
+                              }),
                               borderRadius: BorderRadius.circular(16),
                               child: Container(
                                 width: 80,
                                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                                 decoration: BoxDecoration(
-                                  color: isSelected
-                                      ? theme.colorScheme.primary
-                                      : theme.colorScheme.surface,
+                                  color: isSelected ? theme.colorScheme.primary : theme.colorScheme.surface,
                                   borderRadius: BorderRadius.circular(16),
                                   border: Border.all(
                                     color: isSelected ? theme.colorScheme.primary : theme.colorScheme.outline.withOpacity(0.5),
@@ -396,7 +439,11 @@ class _ReservationEditState extends ConsumerState<ReservationEditPage> {
                           }).toList(),
                         ),
 
-                        if (_isSlotOverbooked) _buildOverbookingAlert(),
+                        // 💡 MAGIE : On injecte l'encart de surréservation DIRECTEMENT dans le sous-arbre des créneaux
+                        if (currentSlotIsOverbooked && !doubleBookingDetected) ...[
+                          const SizedBox(height: 24),
+                          _buildOverbookingAlert(),
+                        ],
                       ],
                     );
                   },
@@ -413,20 +460,22 @@ class _ReservationEditState extends ConsumerState<ReservationEditPage> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
-                        icon: const Icon(Icons.remove_circle_outline),
+                        icon: const Icon(Icons.remove),
                         onPressed: _numGuests <= 1 ? null : () => _onGuestsChanged(-1),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.add_circle_outline),
-                        onPressed: () => _onGuestsChanged(1),
+                        icon: const Icon(Icons.add),
+                        onPressed: _numGuests >= _maxRestaurantCapacity || _hasExistingReservationToday ? null : () => _onGuestsChanged(1),
                       ),
                     ],
                   ),
                 ),
+
                 const SizedBox(height: 24),
 
                 TextFormField(
                   controller: _specialRequestsController,
+                  enabled: !_hasExistingReservationToday,
                   autovalidateMode: AutovalidateMode.onUserInteraction,
                   decoration: const InputDecoration(
                     labelText: 'Demandes spéciales (optionnel)',
@@ -443,21 +492,17 @@ class _ReservationEditState extends ConsumerState<ReservationEditPage> {
                 ),
                 const SizedBox(height: 32),
 
-                ElevatedButton.icon(
-                  onPressed: (_selectedSlot == null) ? null : _submitUpdate,
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    backgroundColor: theme.colorScheme.primary,
-                    foregroundColor: theme.colorScheme.onPrimary,
-                    elevation: 2,
+                OutlinedButton.icon(
+                  onPressed: (_selectedSlot == null || _hasExistingReservationToday) ? null : _submitUpdate,
+                  icon: const Icon(Icons.edit, size: 20),
+                  label: const Text('Modifier la réservation', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    backgroundColor: theme.colorScheme.primary.withOpacity(0.04),
+                    side: BorderSide(color: theme.colorScheme.primary.withOpacity(0.2)),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(24),
                     ),
-                  ),
-                  icon: const Icon(Icons.edit),
-                  label: const Text(
-                    'Modifier la réservation',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                   ),
                 ),
               ],
@@ -469,56 +514,53 @@ class _ReservationEditState extends ConsumerState<ReservationEditPage> {
   }
 
   Widget _buildOverbookingAlert() {
-    return Padding(
-      padding: const EdgeInsets.only(top: 24.0),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: const Color(0xFFFFF7E6),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: const Color(0xFFFFD591)),
-        ),
-        child: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.warning_rounded, color: Colors.orange),
-                SizedBox(width: 8),
-                Text(
-                  'Surréservation (capacité)',
-                  style: TextStyle(color: Colors.orange, fontWeight: FontWeight.bold, fontSize: 14),
-                ),
-              ],
-            ),
-            SizedBox(height: 8),
-            Text(
-              'La capacité du restaurant pour ce créneau pourrait être insuffisante pour le nombre de convives demandé.',
-              style: TextStyle(fontSize: 13, color: Colors.black87, height: 1.3),
-            ),
-          ],
-        ),
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF7E6),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(0xFFFFD591)),
+      ),
+      child: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.warning_rounded, color: Colors.orange),
+              SizedBox(width: 8),
+              Text(
+                'Surréservation (capacité)',
+                style: TextStyle(color: Colors.orange, fontWeight: FontWeight.bold, fontSize: 14),
+              ),
+            ],
+          ),
+          SizedBox(height: 8),
+          Text(
+            'La capacité du restaurant pour ce jour-là pourrait être insuffisante pour le nombre de convives demandé.',
+            style: TextStyle(fontSize: 13, color: Colors.black87, height: 1.3),
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildAlertBox(String message, Color color) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
+      margin: const EdgeInsets.only(top: 8, bottom: 16),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.08),
+        color: color.withOpacity(0.05),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withOpacity(0.5)),
+        border: Border.all(color: color.withOpacity(0.4)),
       ),
       child: Row(
         children: [
-          Icon(Icons.info_outline, color: color),
-          const SizedBox(width: 8),
+          Icon(Icons.warning_rounded, color: color, size: 22),
+          const SizedBox(width: 10),
           Expanded(
             child: Text(
               message,
-              style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w500),
+              style: TextStyle(color: color == Colors.orange ? Colors.orange.shade900 : color, fontSize: 13, fontWeight: FontWeight.w600),
             ),
           ),
         ],

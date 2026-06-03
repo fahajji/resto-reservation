@@ -101,14 +101,22 @@ class _EditServicePageState extends ConsumerState<EditServicePage> {
     }
     final int startTotalMinutes = (_startHour! * 60) + _startMin!;
     final int endTotalMinutes = (_endHour! * 60) + _endMin!;
-
     return endTotalMinutes <= startTotalMinutes;
+  }
+
+  bool get _isDurationTooShort {
+    if (_startHour == null || _startMin == null || _endHour == null || _endMin == null) {
+      return false;
+    }
+    final int startTotalMinutes = (_startHour! * 60) + _startMin!;
+    final int endTotalMinutes = (_endHour! * 60) + _endMin!;
+    return (endTotalMinutes - startTotalMinutes) < 60;
   }
 
   Future<void> _checkServiceImpact() async {
     if (widget.serviceId == null) return;
     if (_selectedDay == null || _startHour == null || _startMin == null || _endHour == null || _endMin == null) return;
-    if (_isTimeRangeInvalid) return;
+    if (_isTimeRangeInvalid || _isDurationTooShort) return;
 
     final int dayId = _daysOfWeekFR.indexOf(_selectedDay!) + 1;
     final String startTime = '${_startHour!.toString().padLeft(2, '0')}:${_startMin!.toString().padLeft(2, '0')}:00';
@@ -117,6 +125,7 @@ class _EditServicePageState extends ConsumerState<EditServicePage> {
     try {
       final result = await ref.read(managerStateProvider.notifier).updateService(
         serviceId: widget.serviceId!,
+        restaurantId: widget.restaurantId,
         newDay: dayId,
         newStart: startTime,
         newEnd: endTime,
@@ -149,29 +158,45 @@ class _EditServicePageState extends ConsumerState<EditServicePage> {
     setState(() => _isLoading = true);
 
     try {
-      if (widget.serviceId == null) {
+      await ref.read(managerStateProvider.notifier).updateService(
+        serviceId: widget.serviceId,
+        restaurantId: widget.restaurantId,
+        newDay: dayId,
+        newStart: startTime,
+        newEnd: endTime,
+        force: true,
+      );
+
+      if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Service créé avec succès !'), backgroundColor: Colors.green),
-        );
-        Navigator.pop(context);
-      } else {
-        await ref.read(managerStateProvider.notifier).updateService(
-          serviceId: widget.serviceId!,
-          newDay: dayId,
-          newStart: startTime,
-          newEnd: endTime,
-          force: true,
-        );
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Service mis à jour avec succès'), backgroundColor: Colors.green),
+          SnackBar(
+              content: Text(widget.serviceId == null ? 'Service créé avec succès !' : 'Service mis à jour avec succès'),
+              backgroundColor: Colors.green
+          ),
         );
         Navigator.pop(context);
       }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erreur : $e'), backgroundColor: Colors.red));
+      if (context.mounted) {
+        String cleanMessage = e.toString().replaceAll('Exception: ', '');
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(cleanMessage), backgroundColor: Colors.red),
+        );
+      }
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  // Logic pour les erreurs de cohérence globale des heures (seulement si tout est rempli)
+  String? _getLocalValidationErrorMessage() {
+    if (_isTimeRangeInvalid) {
+      return "L'heure de fin doit être après l'heure de début";
+    }
+    if (_isDurationTooShort) {
+      return "La durée du service doit être d'au moins 1 heure";
+    }
+    return null;
   }
 
   @override
@@ -179,8 +204,10 @@ class _EditServicePageState extends ConsumerState<EditServicePage> {
     final theme = Theme.of(context);
 
     final bool isFormValid = _selectedDay != null && _startHour != null && _startMin != null && _endHour != null && _endMin != null;
-    final bool isSaveDisabled = _isLoading || !isFormValid || _impactErrorMessage != null || _isTimeRangeInvalid;
+    final String? localErrorMessage = _getLocalValidationErrorMessage();
+    final bool isSaveDisabled = _isLoading || !isFormValid || localErrorMessage != null || _impactErrorMessage != null;
 
+    // Détection des oublis de sélection par bloc
     final bool showStartValidationError = _selectedDay != null && (_startHour == null || _startMin == null);
     final bool showEndValidationError = _selectedDay != null && (_endHour == null || _endMin == null);
 
@@ -226,6 +253,7 @@ class _EditServicePageState extends ConsumerState<EditServicePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // 1. SELECTEUR DU JOUR
               DropdownButtonFormField<String>(
                 value: _selectedDay,
                 hint: const Text('Jour'),
@@ -239,17 +267,18 @@ class _EditServicePageState extends ConsumerState<EditServicePage> {
                 },
               ),
 
+              // Erreur d'impact API (Juste sous le jour, cf. image_12257f.png)
               if (_impactErrorMessage != null) ...[
                 const SizedBox(height: 16),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(Icons.error_outline, color: Colors.red, size: 20),
+                    const Icon(Icons.error_outline, color: Color(0xFFFF4D4F), size: 20),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         _impactErrorMessage!,
-                        style: const TextStyle(color: Colors.red, fontSize: 13, height: 1.3),
+                        style: const TextStyle(color: Color(0xFFFF4D4F), fontSize: 13, height: 1.3),
                       ),
                     ),
                   ],
@@ -257,6 +286,7 @@ class _EditServicePageState extends ConsumerState<EditServicePage> {
               ],
               const SizedBox(height: 16),
 
+              // 2. BLOC HEURE DE DÉBUT
               _buildTimeRow(
                 labelHour: 'Heure de début (heure)',
                 labelMin: 'Minutes',
@@ -271,6 +301,7 @@ class _EditServicePageState extends ConsumerState<EditServicePage> {
                   _checkServiceImpact();
                 },
               ),
+              // 💡 REINTEGRATION : Message d'erreur s'il manque l'heure de début
               if (showStartValidationError)
                 const Padding(
                   padding: EdgeInsets.only(top: 8.0, left: 4.0),
@@ -278,6 +309,7 @@ class _EditServicePageState extends ConsumerState<EditServicePage> {
                 ),
               const SizedBox(height: 16),
 
+              // 3. BLOC HEURE DE FIN
               _buildTimeRow(
                 labelHour: 'Heure de fin (heure)',
                 labelMin: 'Minutes',
@@ -292,20 +324,30 @@ class _EditServicePageState extends ConsumerState<EditServicePage> {
                   _checkServiceImpact();
                 },
               ),
+              // 💡 REINTEGRATION : Message d'erreur s'il manque l'heure de fin
               if (showEndValidationError)
                 const Padding(
                   padding: EdgeInsets.only(top: 8.0, left: 4.0),
                   child: Text('Sélectionnez une heure de fin', style: TextStyle(color: Colors.red, fontSize: 12)),
                 ),
 
-              if (_isTimeRangeInvalid)
-                const Padding(
-                  padding: EdgeInsets.only(top: 16.0, left: 4.0),
-                  child: Text(
-                    "L'heure de fin doit être après l'heure de début",
-                    style: TextStyle(color: Colors.red, fontSize: 13, height: 1.3),
-                  ),
+              // 4. ERREURS DE COHÉRENCE GLOBALES (Inversion de temps, ou durée < 1h)
+              if (localErrorMessage != null) ...[
+                const SizedBox(height: 16),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(Icons.error_outline, color: Color(0xFFFF4D4F), size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        localErrorMessage,
+                        style: const TextStyle(color: Color(0xFFFF4D4F), fontSize: 13, height: 1.3),
+                      ),
+                    ),
+                  ],
                 ),
+              ],
             ],
           ),
         ),

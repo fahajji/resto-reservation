@@ -72,7 +72,7 @@ class ManagerStateNotifier extends AsyncNotifier<List<Restaurant>> {
     try {
       await TableApi.confirmAndAssignTables(reservationId, tableIds);
     } catch (e) {
-      throw "Impossible de confirmer l'assignation des tables.";
+      rethrow;
     }
   }
 
@@ -132,7 +132,8 @@ class ManagerStateNotifier extends AsyncNotifier<List<Restaurant>> {
 
 
   Future<Map<String, dynamic>> updateService({
-    required int serviceId,
+    required int? serviceId,
+    required int restaurantId, // 💡 Ajouté ici
     required int newDay,
     required String newStart,
     required String newEnd,
@@ -141,6 +142,7 @@ class ManagerStateNotifier extends AsyncNotifier<List<Restaurant>> {
     try {
       return await ServiceApi.updateServiceCheckImpact(
         serviceId: serviceId,
+        restaurantId: restaurantId,
         newDay: newDay,
         newStart: newStart,
         newEnd: newEnd,
@@ -148,7 +150,7 @@ class ManagerStateNotifier extends AsyncNotifier<List<Restaurant>> {
       );
     } catch (e) {
       debugPrint('Erreur Provider updateService: $e');
-      throw Exception("Échec de la mise à jour du service.");
+      throw Exception("Échec de l'enregistrement du service.");
     }
   }
 

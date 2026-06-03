@@ -26,6 +26,48 @@ class _RestaurantManagementReservationsPage
     extends ConsumerState<RestaurantManagementReservationsPage> {
   String _selectedFilter = 'all';
 
+  Widget _buildEmptyState(String filter) {
+    String message = 'Aucune réservation';
+    switch (filter) {
+      case 'pending':
+        message = 'Aucune réservation en attente';
+        break;
+      case 'confirmed':
+        message = 'Aucune réservation confirmée';
+        break;
+      case 'completed':
+        message = 'Aucune réservation terminée';
+        break;
+      case 'cancelled':
+        message = 'Aucune réservation annulée';
+        break;
+      default:
+        message = 'Aucune réservation pour ce restaurant';
+    }
+
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.calendar_today_outlined,
+            size: 80,
+            color: Colors.grey[400],
+          ),
+          const SizedBox(height: 16),
+          Text(
+            message,
+            style: TextStyle(
+              fontSize: 16,
+              color: Colors.grey[600],
+              fontWeight: FontWeight.w400,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -130,9 +172,7 @@ class _RestaurantManagementReservationsPage
                   final reservations = snapshot.data ?? [];
 
                   if (reservations.isEmpty) {
-                    return const Center(
-                      child: Text('Aucune réservation pour ce restaurant.'),
-                    );
+                    return _buildEmptyState('all');
                   }
 
                   final filteredReservations = _selectedFilter == 'all'
@@ -140,9 +180,7 @@ class _RestaurantManagementReservationsPage
                       : reservations.where((r) => r.status == _selectedFilter).toList();
 
                   if (filteredReservations.isEmpty) {
-                    return const Center(
-                      child: Text('Aucune réservation ne correspond à ce filtre.'),
-                    );
+                    return _buildEmptyState(_selectedFilter);
                   }
 
                   return ListView.builder(
@@ -168,6 +206,7 @@ class _RestaurantManagementReservationsPage
                             Navigator.push(
                               context,
                               MaterialPageRoute(
+                                settings: const RouteSettings(name: 'manager_list'),
                                 builder: (context) => ReservationDetailsManagerPage(
                                   reservationId: res.id,
                                 ),

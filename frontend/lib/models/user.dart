@@ -1,4 +1,3 @@
-import 'package:prbd_2526_g01/core/services/security_api.dart';
 import 'package:prbd_2526_g01/models/security.dart';
 
 class User {

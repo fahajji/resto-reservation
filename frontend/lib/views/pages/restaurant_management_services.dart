@@ -153,7 +153,7 @@ class _RestaurantManagementServicesPageState extends ConsumerState<RestaurantMan
                   ),
                 )
                     : ListView.builder(
-                  padding: const EdgeInsets.all(16.0),
+                  padding: const EdgeInsets.only(top: 16.0, left: 16.0, right: 16.0, bottom: 80.0),
                   itemCount: 7,
                   itemBuilder: (context, index) {
                     final int dayId = index + 1;

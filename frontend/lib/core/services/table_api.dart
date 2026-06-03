@@ -54,12 +54,14 @@ class TableApi {
           'p_table_ids': tableIds,
         }),
       );
+
       if (response.statusCode != 200 && response.statusCode != 204) {
-        throw Exception('Failed to confirm and assign tables');
+        final Map<String, dynamic> error = json.decode(response.body);
+        throw Exception(error['message'] ?? 'Failed to confirm and assign tables');
       }
     } catch (e, st) {
       debugPrint('$e\n$st');
-      throw Exception('Failed to confirm and assign tables');
+      rethrow;
     }
   }
 

@@ -4,9 +4,9 @@ import 'package:intl/intl.dart';
 import 'package:prbd_2526_g01/models/reservation.dart';
 import 'package:prbd_2526_g01/models/restaurant_table.dart';
 import 'package:prbd_2526_g01/providers/manager_provider.dart';
+import 'package:prbd_2526_g01/providers/simulated_time_provider.dart';
 import 'package:prbd_2526_g01/views/pages/assign_tables.dart';
 import 'package:prbd_2526_g01/views/widgets/simulated_time_banner.dart';
-
 
 class ReservationDetailsManagerPage extends ConsumerStatefulWidget {
   final int reservationId;
@@ -21,11 +21,32 @@ class ReservationDetailsManagerPage extends ConsumerStatefulWidget {
 }
 
 class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsManagerPage> {
+  late Future<List<dynamic>> _dataFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _initDataFetch();
+  }
+
+  void _initDataFetch() {
+    _dataFuture = Future.wait([
+      ref.read(managerStateProvider.notifier).getReservation(widget.reservationId),
+      ref.read(managerStateProvider.notifier).getTablesForReservation(widget.reservationId),
+    ]);
+  }
+
+  void _refreshData() {
+    setState(() {
+      _initDataFetch();
+    });
+  }
 
   Future<bool> _showConfirmDialog(BuildContext context, String actionMessage) async {
     return await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         title: const Text('Confirmation'),
         content: Text('Êtes-vous sûr de vouloir $actionMessage cette réservation ?'),
         actions: [
@@ -33,9 +54,15 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsManag
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text('Non'),
           ),
-          ElevatedButton(
+          TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Oui, confirmer'),
+            style: TextButton.styleFrom(
+              foregroundColor: const Color(0xFFFF4D4F),
+            ),
+            child: const Text(
+              'Oui',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+            ),
           ),
         ],
       ),
@@ -45,12 +72,10 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsManag
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final globalSimulatedTime = ref.watch(referenceTimeProvider);
 
     return FutureBuilder<List<dynamic>>(
-      future: Future.wait([
-        ref.read(managerStateProvider.notifier).getReservation(widget.reservationId),
-        ref.read(managerStateProvider.notifier).getTablesForReservation(widget.reservationId),
-      ]),
+      future: _dataFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(body: Center(child: CircularProgressIndicator()));
@@ -72,6 +97,19 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsManag
         final dateStr = DateFormat('E dd/MM/yyyy', 'fr_FR').format(reservation.datetime);
         final heureStr = DateFormat('HH:mm', 'fr_FR').format(reservation.datetime);
 
+        // 💡 CALCUL DE SÉCURITÉ ET RECONSTRUCTION DES COMPARAISONS
+        final bool canComplete = !globalSimulatedTime.isBefore(reservation.datetime);
+        final bool isPending = reservation.status == 'pending';
+        final bool isConfirmed = reservation.status == 'confirmed';
+
+        // 🛠️ ZONE DE DEBUG SYSTEME
+        debugPrint('⏰ [DEBUG COMPLETE RULE] ID Réservation Checked: ${widget.reservationId}');
+        debugPrint('   👉 Statut en base : ${reservation.status}');
+        debugPrint('   👉 Heure Simulation active  : $globalSimulatedTime (Iso: ${globalSimulatedTime.toIso8601String()})');
+        debugPrint('   👉 Heure Repas Réservation : ${reservation.datetime} (Iso: ${reservation.datetime.toIso8601String()})');
+        debugPrint('   👉 L\'horloge simule est-elle AVANT le repas ? : ${globalSimulatedTime.isBefore(reservation.datetime)}');
+        debugPrint('   👉 Résultat d\'activation final canComplete : $canComplete');
+
         return Scaffold(
           appBar: AppBar(
             leading: IconButton(
@@ -84,7 +122,7 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsManag
               IconButton(
                 icon: const Icon(Icons.refresh),
                 tooltip: 'Rafraîchir les données',
-                onPressed: () => setState(() {}),
+                onPressed: _refreshData,
               ),
             ],
             elevation: 2,
@@ -107,6 +145,7 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsManag
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // CARD : INFORMATIONS CLIENT
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.all(16.0),
@@ -122,7 +161,14 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsManag
                             children: [
                               const Icon(Icons.person, size: 20, color: Colors.grey),
                               const SizedBox(width: 8),
-                              Text('Nom: ${reservation.fullName}'),
+                              Text.rich(
+                                TextSpan(
+                                  children: [
+                                    const TextSpan(text: 'Nom: ', style: TextStyle(fontWeight: FontWeight.bold)),
+                                    TextSpan(text: reservation.fullName),
+                                  ],
+                                ),
+                              ),
                             ],
                           ),
                           const SizedBox(height: 8),
@@ -130,7 +176,14 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsManag
                             children: [
                               const Icon(Icons.email, size: 20, color: Colors.grey),
                               const SizedBox(width: 8),
-                              Text('Email: ${reservation.email ?? 'Non renseigné'}'),
+                              Text.rich(
+                                TextSpan(
+                                  children: [
+                                    const TextSpan(text: 'Email: ', style: TextStyle(fontWeight: FontWeight.bold)),
+                                    TextSpan(text: reservation.email.isNotEmpty ? reservation.email : 'Non renseigné'),
+                                  ],
+                                ),
+                              ),
                             ],
                           ),
                           const SizedBox(height: 8),
@@ -138,8 +191,13 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsManag
                             children: [
                               const Icon(Icons.phone, size: 20, color: Colors.grey),
                               const SizedBox(width: 8),
-                              Text(
-                                'Téléphone: ${reservation.restaurantPhone ?? 'Non renseigné'}',
+                              Text.rich(
+                                TextSpan(
+                                  children: [
+                                    const TextSpan(text: 'Téléphone: ', style: TextStyle(fontWeight: FontWeight.bold)),
+                                    TextSpan(text: (reservation.phoneClient != null && reservation.phoneClient!.isNotEmpty) ? reservation.phoneClient : 'Non renseigné'),
+                                  ],
+                                ),
                               ),
                             ],
                           ),
@@ -149,6 +207,7 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsManag
                   ),
                   const SizedBox(height: 16),
 
+                  // CARD : DÉTAILS DE LA RÉSERVATION
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.all(16.0),
@@ -166,7 +225,7 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsManag
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  reservation.restaurantName ?? '',
+                                  reservation.restaurantName,
                                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                                 ),
                               ),
@@ -179,7 +238,14 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsManag
                             children: [
                               const Icon(Icons.calendar_today, size: 20),
                               const SizedBox(width: 8),
-                              Text('Date: $dateStr'),
+                              Text.rich(
+                                TextSpan(
+                                  children: [
+                                    const TextSpan(text: 'Date: ', style: TextStyle(fontWeight: FontWeight.bold)),
+                                    TextSpan(text: dateStr),
+                                  ],
+                                ),
+                              ),
                             ],
                           ),
                           const SizedBox(height: 8),
@@ -187,7 +253,14 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsManag
                             children: [
                               const Icon(Icons.access_time, size: 20),
                               const SizedBox(width: 8),
-                              Text('Heure: $heureStr'),
+                              Text.rich(
+                                TextSpan(
+                                  children: [
+                                    const TextSpan(text: 'Heure: ', style: TextStyle(fontWeight: FontWeight.bold)),
+                                    TextSpan(text: heureStr),
+                                  ],
+                                ),
+                              ),
                             ],
                           ),
                           const SizedBox(height: 8),
@@ -195,7 +268,14 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsManag
                             children: [
                               const Icon(Icons.people, size: 20),
                               const SizedBox(width: 8),
-                              Text('Nombre de convives: ${reservation.numberOfGuests}'),
+                              Text.rich(
+                                TextSpan(
+                                  children: [
+                                    const TextSpan(text: 'Nombre de convives: ', style: TextStyle(fontWeight: FontWeight.bold)),
+                                    TextSpan(text: '${reservation.numberOfGuests}'),
+                                  ],
+                                ),
+                              ),
                             ],
                           ),
                           const SizedBox(height: 8),
@@ -203,7 +283,7 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsManag
                             children: [
                               const Icon(Icons.info, size: 20),
                               const SizedBox(width: 8),
-                              const Text('Statut: '),
+                              const Text('Statut: ', style: TextStyle(fontWeight: FontWeight.bold)),
                               _buildStatusChip(reservation.status),
                             ],
                           ),
@@ -236,7 +316,7 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsManag
                     ),
                   ),
 
-                  if (reservation.status == 'pending' && assignedTables.isEmpty) ...[
+                  if (isPending && assignedTables.isEmpty) ...[
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4.0),
                       child: Text(
@@ -248,7 +328,7 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsManag
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4.0),
                       child: Text(
-                        'Aucune table rattachée.',
+                        'Aucune table assignée.',
                         style: TextStyle(color: Colors.grey[600]),
                       ),
                     ),
@@ -260,10 +340,23 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsManag
                           children: assignedTables.map((table) {
                             return ListTile(
                               leading: const Icon(Icons.table_restaurant),
-                              title: Text('Table ${table.tableNumber}'),
-                              trailing: Text(
-                                '(${table.capacity} places)',
-                                style: TextStyle(color: Colors.grey[600]),
+                              title: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    'Table ${table.tableNumber}',
+                                    style: const TextStyle(fontWeight: FontWeight.w500),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    '(${table.capacity} places)',
+                                    style: TextStyle(
+                                      color: Colors.grey[600],
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.normal,
+                                    ),
+                                  ),
+                                ],
                               ),
                             );
                           }).toList(),
@@ -273,89 +366,112 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsManag
                   ],
                   const SizedBox(height: 32),
 
-                  if (reservation.status == 'pending') ...[
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => AssignTablesPage(
-                                reservationId: widget.reservationId,
-                              ),
-                            ),
-                          ).then((_) {
-                            setState(() {});
-                          });
-                        },
-                        icon: const Icon(Icons.table_restaurant),
-                        label: const Text('Confirmer et assigner tables'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: theme.colorScheme.primaryContainer,
-                          foregroundColor: theme.colorScheme.onPrimaryContainer,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                        ),
-                      ),
-                    ),
-                  ] else if (reservation.status == 'confirmed') ...[
+                  // ZONE DES BOUTONS ACTIONNABLES
+                  if (isPending || isConfirmed) ...[
                     Column(
                       children: [
-                        SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton.icon(
-                            onPressed: () async {
-                              final isConfirmed = await _showConfirmDialog(context, 'marquer comme terminée');
-                              if (isConfirmed && context.mounted) {
-                                try {
-                                  await ref.read(managerStateProvider.notifier).completeReservation(widget.reservationId);
-
-                                  if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('La réservation a été marquée comme terminée.'),
-                                        backgroundColor: Colors.green,
-                                      ),
-                                    );
-                                    setState(() {});
-                                  }
-                                } catch (error) {
-                                  if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text('Erreur : $error'),
-                                        backgroundColor: Colors.red,
-                                      ),
-                                    );
-                                  }
-                                }
-                              }
-                            },
-                            icon: const Icon(Icons.check_circle_outline),
-                            label: const Text('Marquer comme terminée'),
-                            style: ElevatedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(vertical: 14),
+                        if (isPending)
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton.icon(
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => AssignTablesPage(
+                                      reservationId: widget.reservationId,
+                                    ),
+                                  ),
+                                ).then((_) {
+                                  _refreshData();
+                                });
+                              },
+                              icon: const Icon(Icons.table_restaurant),
+                              label: const Text('Confirmer et assigner tables'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: theme.colorScheme.primaryContainer,
+                                foregroundColor: theme.colorScheme.onPrimaryContainer,
+                                padding: const EdgeInsets.symmetric(vertical: 14),
+                              ),
                             ),
                           ),
-                        ),
+
+                        if (isConfirmed) ...[
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton.icon(
+                              onPressed: !canComplete
+                                  ? null
+                                  : () async {
+                                final isConfirmedAction = await _showConfirmDialog(context, 'marquer comme terminée');
+                                if (isConfirmedAction && context.mounted) {
+                                  try {
+                                    await ref.read(managerStateProvider.notifier).completeReservation(widget.reservationId);
+
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        const SnackBar(
+                                          content: Text('La réservation a été marquée comme terminée.'),
+                                          backgroundColor: Colors.green,
+                                        ),
+                                      );
+                                      _refreshData();
+                                    }
+                                  } catch (error) {
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text('Erreur : $error'),
+                                          backgroundColor: Colors.red,
+                                        ),
+                                      );
+                                    }
+                                  }
+                                }
+                              },
+                              icon: const Icon(Icons.check_circle_outline),
+                              label: const Text('Marquer comme terminée'),
+                              style: ElevatedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(vertical: 14),
+                              ),
+                            ),
+                          ),
+                          if (!canComplete) ...[
+                            const SizedBox(height: 6),
+                            const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 16.0),
+                              child: Text(
+                                'La réservation ne peut être terminée que durant son service ou après celui-ci',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: Colors.red,
+                                  fontSize: 12,
+                                  height: 1.2,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+
                         const SizedBox(height: 12),
+
                         SizedBox(
                           width: double.infinity,
                           child: OutlinedButton.icon(
                             onPressed: () async {
-                              final isConfirmed = await _showConfirmDialog(context, 'annuler');
-                              if (isConfirmed && context.mounted) {
+                              final isConfirmedAction = await _showConfirmDialog(context, 'annuler');
+                              if (isConfirmedAction && context.mounted) {
                                 try {
                                   await ref.read(managerStateProvider.notifier).cancelReservation(widget.reservationId);
 
                                   if (context.mounted) {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       const SnackBar(
-                                        content: Text('La réservation a été annulée avec succès.'),
+                                        content: Text('La réservation a été annulée avec succès'),
                                         backgroundColor: Colors.green,
                                       ),
                                     );
-                                    setState(() {});
+                                    _refreshData();
                                   }
                                 } catch (error) {
                                   if (context.mounted) {
@@ -369,11 +485,20 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsManag
                                 }
                               }
                             },
-                            icon: const Icon(Icons.cancel_outlined, color: Colors.red),
-                            label: const Text('Annuler', style: TextStyle(color: Colors.red)),
+                            icon: Icon(Icons.cancel, color: theme.colorScheme.primary),
+                            label: Text(
+                              'Annuler',
+                              style: TextStyle(
+                                color: theme.colorScheme.primary,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
                             style: OutlinedButton.styleFrom(
-                              side: const BorderSide(color: Colors.red),
+                              side: BorderSide(color: theme.colorScheme.primary, width: 1.2),
                               padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(24),
+                              ),
                             ),
                           ),
                         ),

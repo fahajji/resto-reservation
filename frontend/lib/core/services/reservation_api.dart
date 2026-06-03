@@ -107,15 +107,22 @@ class ReservationApi {
     required int restaurantId,
     required String date,
     required int numGuests,
+    int? reservationId,
   }) async {
     try {
+      final Map<String, dynamic> bodyParams = {
+        'p_restaurant_id': restaurantId,
+        'p_date': date,
+        'p_num_guests': numGuests,
+      };
+
+      if (reservationId != null) {
+        bodyParams['p_exclude_reservation_id'] = reservationId;
+      }
+
       final response = await ApiClient.post(
         'get_available_slots',
-        body: jsonEncode({
-          'p_restaurant_id': restaurantId,
-          'p_date': date,
-          'p_num_guests': numGuests,
-        }),
+        body: jsonEncode(bodyParams),
       );
 
       if (response.statusCode == 200) {

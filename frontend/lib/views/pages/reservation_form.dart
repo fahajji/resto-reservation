@@ -27,6 +27,9 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
   int _numGuests = 2;
   String? _selectedSlot;
   bool _isSlotOverbooked = false;
+  bool _hasExistingReservationToday = false; // 💡 Nouvel état de contrôle
+
+  int _maxRestaurantCapacity = 20;
 
   late Future<List<Map<String, dynamic>>> _slotsFuture;
   Timer? _debounceTimer;
@@ -52,6 +55,7 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
       if (!keepSelectedSlot) {
         _selectedSlot = null;
         _isSlotOverbooked = false;
+        _hasExistingReservationToday = false;
       }
       _slotsFuture = ref.read(clientStateProvider.notifier).loadAvailableSlots(
         restaurantId: widget.restaurant.id,
@@ -83,7 +87,7 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
 
   void _onGuestsChanged(int delta) {
     final newValue = _numGuests + delta;
-    if (newValue < 1 || newValue > 20) return;
+    if (newValue < 1 || newValue > _maxRestaurantCapacity) return;
 
     setState(() {
       _numGuests = newValue;
@@ -115,7 +119,7 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
   }
 
   Future<void> _submitReservation() async {
-    if (!_formKey.currentState!.validate()) {
+    if (!_formKey.currentState!.validate() || _hasExistingReservationToday) {
       return;
     }
 
@@ -141,11 +145,12 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
       if (success && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Réservation créée avec succès !'),
+            content: Text('Réservation créée avec succès'),
             backgroundColor: Colors.green,
           ),
         );
         ref.invalidate(clientStateProvider);
+        // 💡 Redirection propre vers la liste de tes réservations
         Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false);
       }
     } catch (e) {
@@ -267,46 +272,73 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
 
                     final slots = snapshot.data ?? [];
 
+                    // 💡 Si le backend renvoie des créneaux vides (Fermeture)
                     if (slots.isEmpty) {
                       final int dayOfWeek = _selectedDate.weekday;
                       final hasServices = widget.restaurant.services.any((s) => s.dayOfWeek == dayOfWeek);
 
                       if (!hasServices) {
                         return _buildAlertBox('Le restaurant est fermé ce jour-là.', Colors.orange);
-                      } else {
-                        return _buildAlertBox('Vous avez déjà une réservation couvrant tous les services de ce jour.', Colors.blue);
                       }
                     }
 
-                    if (_selectedSlot == null && slots.isNotEmpty) {
+                    // Sélection par défaut du premier créneau
+                    if (_selectedSlot == null && slots.isNotEmpty && !_hasExistingReservationToday) {
                       final firstSlot = slots.first['slot_time'];
                       WidgetsBinding.instance.addPostFrameCallback((_) {
                         if (mounted) {
-                          setState(() {
-                            _selectedSlot = firstSlot;
-                          });
+                          setState(() => _selectedSlot = firstSlot);
                         }
                       });
                     }
 
+                    int detectedMaxCapacity = _maxRestaurantCapacity;
                     bool currentSlotIsOverbooked = false;
-                    if (_selectedSlot != null) {
+                    bool doubleBookingDetected = false;
+
+                    if (slots.isNotEmpty) {
+                      final firstReason = slots.first['reason'] as String? ?? '';
+                      if (firstReason.contains('_')) {
+                        final capacityPart = firstReason.split('_').last;
+                        detectedMaxCapacity = int.tryParse(capacityPart) ?? _maxRestaurantCapacity;
+                      }
+
+                      if (firstReason.startsWith('ALREADY_BOOKED_TODAY')) {
+                        doubleBookingDetected = true;
+                      }
+                    }
+
+                    if (_selectedSlot != null && !doubleBookingDetected) {
                       final currentSlotData = slots.firstWhere(
                             (s) => s['slot_time'] == _selectedSlot,
                         orElse: () => <String, dynamic>{},
                       );
-                      if (currentSlotData.isNotEmpty && currentSlotData['is_available'] == false) {
-                        currentSlotIsOverbooked = true;
+                      if (currentSlotData.isNotEmpty) {
+                        final String reason = currentSlotData['reason'] ?? '';
+                        if (currentSlotData['is_available'] == false && reason.startsWith('NO_CAPACITY')) {
+                          currentSlotIsOverbooked = true;
+                        }
                       }
                     }
 
+                    // PostFrameCallbacks pour synchroniser l'UI sans boucles infinies
                     WidgetsBinding.instance.addPostFrameCallback((_) {
-                      if (mounted && _isSlotOverbooked != currentSlotIsOverbooked) {
-                        setState(() {
-                          _isSlotOverbooked = currentSlotIsOverbooked;
-                        });
+                      if (!mounted) return;
+                      if (detectedMaxCapacity != _maxRestaurantCapacity) {
+                        setState(() => _maxRestaurantCapacity = detectedMaxCapacity);
+                      }
+                      if (_isSlotOverbooked != currentSlotIsOverbooked) {
+                        setState(() => _isSlotOverbooked = currentSlotIsOverbooked);
+                      }
+                      if (_hasExistingReservationToday != doubleBookingDetected) {
+                        setState(() => _hasExistingReservationToday = doubleBookingDetected);
                       }
                     });
+
+                    // 💡 Si l'utilisateur a déjà une réservation aujourd'hui, on cache les boutons et on affiche le message
+                    if (doubleBookingDetected) {
+                      return _buildAlertBox('Vous avez déjà réservé tous les services de ce jour-là.', Colors.orange);
+                    }
 
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -330,9 +362,7 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
                                 width: 80,
                                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                                 decoration: BoxDecoration(
-                                  color: isSelected
-                                      ? theme.colorScheme.primary
-                                      : theme.colorScheme.surface,
+                                  color: isSelected ? theme.colorScheme.primary : theme.colorScheme.surface,
                                   borderRadius: BorderRadius.circular(16),
                                   border: Border.all(
                                     color: isSelected ? theme.colorScheme.primary : theme.colorScheme.outline.withOpacity(0.5),
@@ -351,8 +381,6 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
                             );
                           }).toList(),
                         ),
-
-                        if (_isSlotOverbooked) _buildOverbookingAlert(),
                       ],
                     );
                   },
@@ -374,15 +402,19 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
                       ),
                       IconButton(
                         icon: const Icon(Icons.add),
-                        onPressed: () => _onGuestsChanged(1),
+                        onPressed: _numGuests >= _maxRestaurantCapacity || _hasExistingReservationToday ? null : () => _onGuestsChanged(1),
                       ),
                     ],
                   ),
                 ),
+
+                if (_isSlotOverbooked && !_hasExistingReservationToday) _buildOverbookingAlert(),
+
                 const SizedBox(height: 24),
 
                 TextFormField(
                   controller: _specialRequestsController,
+                  enabled: !_hasExistingReservationToday,
                   autovalidateMode: AutovalidateMode.onUserInteraction,
                   decoration: const InputDecoration(
                     labelText: 'Demandes spéciales (optionnel)',
@@ -400,7 +432,7 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
                 const SizedBox(height: 32),
 
                 OutlinedButton.icon(
-                  onPressed: (_selectedSlot == null) ? null : _submitReservation,
+                  onPressed: (_selectedSlot == null || _hasExistingReservationToday) ? null : _submitReservation,
                   icon: const Icon(Icons.add, size: 20),
                   label: const Text('Créer la réservation', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
                   style: OutlinedButton.styleFrom(
@@ -422,7 +454,7 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
 
   Widget _buildOverbookingAlert() {
     return Padding(
-      padding: const EdgeInsets.only(top: 24.0),
+      padding: const EdgeInsets.only(top: 8.0, bottom: 16.0),
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
@@ -445,7 +477,7 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
             ),
             SizedBox(height: 8),
             Text(
-              'La capacité du restaurant pour ce créneau pourrait être insuffisante pour le nombre de convives demandé.',
+              'La capacité du restaurant pour ce jour-là pourrait être insuffisante pour le nombre de convives demandé.',
               style: TextStyle(fontSize: 13, color: Colors.black87, height: 1.3),
             ),
           ],
@@ -456,21 +488,21 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
 
   Widget _buildAlertBox(String message, Color color) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
+      margin: const EdgeInsets.only(top: 8, bottom: 16),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.08),
+        color: color.withOpacity(0.05),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withOpacity(0.5)),
+        border: Border.all(color: color.withOpacity(0.4)),
       ),
       child: Row(
         children: [
-          Icon(Icons.info_outline, color: color),
-          const SizedBox(width: 8),
+          Icon(Icons.warning_rounded, color: color, size: 22),
+          const SizedBox(width: 10),
           Expanded(
             child: Text(
               message,
-              style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w500),
+              style: TextStyle(color: color == Colors.orange ? Colors.orange.shade900 : color, fontSize: 13, fontWeight: FontWeight.w600),
             ),
           ),
         ],

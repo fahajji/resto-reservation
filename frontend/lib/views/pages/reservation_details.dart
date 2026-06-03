@@ -77,7 +77,7 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsPage>
       if (success && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Réservation annulée avec succès.'),
+            content: Text('Réservation annulée avec succès'),
             backgroundColor: Colors.green,
           ),
         );
@@ -98,7 +98,6 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsPage>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final globalSimulatedTime = ref.watch(referenceTimeProvider);
 
     return FutureBuilder<Reservation?>(
       future: _reservationFuture,
@@ -128,9 +127,12 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsPage>
         final dateStr = DateFormat('E dd/MM/yyyy', 'fr_FR').format(reservation.datetime);
         final heureStr = DateFormat('HH:mm', 'fr_FR').format(reservation.datetime);
 
-        final isEditable = reservation.status != 'completed' &&
-            reservation.status != 'cancelled' &&
-            reservation.datetime.isAfter(globalSimulatedTime);
+        // 💡 STATUTS TERMINAUX : Annulée ou Terminée masquent entièrement la barre d'action
+        final bool isTerminalStatus = reservation.status == 'cancelled' || reservation.status == 'completed';
+
+        // Autorisation absolue pour les réservations actives (Marc et Bruno auront tous les deux accès)
+        final bool canModify = !isTerminalStatus;
+        final bool canCancel = !isTerminalStatus;
 
         return Scaffold(
           appBar: AppBar(
@@ -233,7 +235,6 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsPage>
                             children: [
                               const Icon(Icons.people, size: 20),
                               const SizedBox(width: 8),
-                              // 💡 Affichage avec le mot "convives"
                               Text('Nombre de convives: ${reservation.numberOfGuests} convives'),
                             ],
                           ),
@@ -260,13 +261,14 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsPage>
                     ),
                   ),
 
-                  if (isEditable) ...[
+                  // 💡 Masquage total des boutons pour les statuts 'cancelled' et 'completed'
+                  if (!isTerminalStatus) ...[
                     const SizedBox(height: 24),
                     Row(
                       children: [
                         Expanded(
                           child: ElevatedButton.icon(
-                            onPressed: () async {
+                            onPressed: !canModify ? null : () async {
                               try {
                                 showDialog(
                                   context: context,
@@ -316,7 +318,7 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsPage>
                         const SizedBox(width: 8),
                         Expanded(
                           child: OutlinedButton.icon(
-                            onPressed: () => _confirmAndCancelReservation(context),
+                            onPressed: !canCancel ? null : () => _confirmAndCancelReservation(context),
                             icon: const Icon(Icons.cancel),
                             label: const Text('Annuler'),
                           ),
