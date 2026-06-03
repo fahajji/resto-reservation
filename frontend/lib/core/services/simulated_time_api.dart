@@ -3,6 +3,8 @@ import 'package:flutter/foundation.dart';
 import 'package:prbd_2526_g01/core/services/api_client.dart';
 
 class TimeApi {
+
+  /// Récupère la date et heure simulée actuellement configurée sur le serveur.
   static Future<DateTime?> getSimulatedTime() async {
     try {
       final response = await ApiClient.get('get_simulated_time');
@@ -12,11 +14,12 @@ class TimeApi {
       }
       return null;
     } catch (e, st) {
-      debugPrint('$e\n$st');
+      debugPrint('Erreur dans TimeApi.getSimulatedTime : $e\n$st');
       return null;
     }
   }
 
+  /// Met à jour ou réinitialise (si null) la valeur de l'horloge simulée sur le serveur backend.
   static Future<void> setSimulatedTime(DateTime? time) async {
     try {
       await ApiClient.post(
@@ -24,7 +27,7 @@ class TimeApi {
         body: jsonEncode({'new_time': time?.toIso8601String()}),
       );
     } catch (e, st) {
-      debugPrint('$e\n$st');
+      debugPrint('Erreur dans TimeApi.setSimulatedTime : $e\n$st');
       throw Exception('Failed to update simulated time');
     }
   }

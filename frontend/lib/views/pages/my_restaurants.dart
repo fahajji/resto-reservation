@@ -24,6 +24,9 @@ class _MyRestaurantsPageState extends ConsumerState<MyRestaurantsPage> {
     final restaurantsAsync = ref.watch(managerStateProvider);
     final theme = Theme.of(context);
 
+    final securityNotifier = ref.watch(securityProvider.notifier);
+    final String userName = securityNotifier.loggedUserName ?? 'Manager';
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Mes restaurants'),
@@ -36,7 +39,7 @@ class _MyRestaurantsPageState extends ConsumerState<MyRestaurantsPage> {
           ),
           IconButton(
             icon: const Icon(Icons.logout),
-            tooltip: 'Déconnexion',
+            tooltip: 'Déconnexion ($userName)',
             onPressed: () {
               ref.read(securityProvider.notifier).logout();
               Navigator.pushReplacementNamed(context, '/login');

@@ -4,6 +4,8 @@ import 'package:prbd_2526_g01/core/services/api_client.dart';
 import 'package:prbd_2526_g01/models/restaurant.dart';
 
 class RestaurantApi {
+
+  /// Récupère la liste de tous les restaurants gérés par le manager actuellement connecté.
   static Future<List<Restaurant>> fetchMyRestaurants() async {
     try {
       final response = await ApiClient.get('get_my_restaurants');
@@ -15,11 +17,12 @@ class RestaurantApi {
         throw Exception('Failed to get my restaurants');
       }
     } catch (e, st) {
-      debugPrint('Erreur dans RestaurantApi.getMyRestaurants : $e\n$st');
+      debugPrint('Erreur dans RestaurantApi.fetchMyRestaurants : $e\n$st');
       rethrow;
     }
   }
 
+  /// Effectue une recherche textuelle pour obtenir la liste des restaurants correspondants aux critères du client.
   static Future<List<Restaurant>> fetchSearchRestaurants(String query) async {
     try {
       final response = await ApiClient.post(
@@ -34,8 +37,8 @@ class RestaurantApi {
         debugPrint("Erreur Serveur PostgREST: ${response.statusCode} -> ${response.body}");
         throw Exception('Failed to search restaurants');
       }
-    } catch (e) {
-      debugPrint('Erreur recherche : $e');
+    } catch (e, st) {
+      debugPrint('Erreur dans RestaurantApi.fetchSearchRestaurants : $e\n$st');
       rethrow;
     }
   }

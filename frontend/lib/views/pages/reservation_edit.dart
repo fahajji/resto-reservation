@@ -48,7 +48,6 @@ class _ReservationEditState extends ConsumerState<ReservationEditPage> {
     _numGuests = widget.reservation.numberOfGuests;
     _specialRequestsController.text = widget.reservation.specialRequests ?? '';
 
-    // Extraction du créneau d'origine nettoyé (HH:mm)
     final originalTime = DateFormat('HH:mm').format(widget.reservation.datetime);
     _selectedSlot = originalTime;
 
@@ -72,7 +71,7 @@ class _ReservationEditState extends ConsumerState<ReservationEditPage> {
         restaurantId: widget.restaurant.id,
         date: _selectedDate,
         numGuests: _numGuests,
-        reservationId: widget.reservation.id, // Reçu de l'API adapté pour ignorer le doublon de soi-même
+        reservationId: widget.reservation.id,
       );
     });
   }
@@ -326,7 +325,6 @@ class _ReservationEditState extends ConsumerState<ReservationEditPage> {
                       }
                     }
 
-                    // Sélection par défaut du premier créneau si aucun n'est actif
                     if (_selectedSlot == null && slots.isNotEmpty && !_hasExistingReservationToday) {
                       final firstSlot = slots.first['slot_time'] as String? ?? '';
                       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -352,7 +350,6 @@ class _ReservationEditState extends ConsumerState<ReservationEditPage> {
                       }
                     }
 
-                    // 💡 CALCUL DIRECT : On détermine la surréservation à la volée pendant le build !
                     if (_selectedSlot != null && !doubleBookingDetected) {
                       final currentSlotData = slots.firstWhere(
                             (s) {
@@ -367,12 +364,11 @@ class _ReservationEditState extends ConsumerState<ReservationEditPage> {
                       if (currentSlotData.isNotEmpty) {
                         final String reason = currentSlotData['reason'] ?? '';
                         if (currentSlotData['is_available'] == false && reason.startsWith('NO_CAPACITY')) {
-                          currentSlotIsOverbooked = true; // 💡 Calculé en local instantanément
+                          currentSlotIsOverbooked = true;
                         }
                       }
                     }
 
-                    // On utilise le Callback post-cadre UNIQUEMENT pour synchroniser la jauge max et le doublon
                     WidgetsBinding.instance.addPostFrameCallback((_) {
                       if (!mounted) return;
                       if (detectedMaxCapacity != _maxRestaurantCapacity) {
@@ -439,7 +435,6 @@ class _ReservationEditState extends ConsumerState<ReservationEditPage> {
                           }).toList(),
                         ),
 
-                        // 💡 MAGIE : On injecte l'encart de surréservation DIRECTEMENT dans le sous-arbre des créneaux
                         if (currentSlotIsOverbooked && !doubleBookingDetected) ...[
                           const SizedBox(height: 24),
                           _buildOverbookingAlert(),

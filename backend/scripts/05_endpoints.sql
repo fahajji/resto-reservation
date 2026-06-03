@@ -1,60 +1,69 @@
 drop function if exists get_my_reservations() cascade;
-drop function if exists reservation_type cascade;
+drop function if exists get_all_restaurants() cascade;
+drop function if exists search_restaurants(text) cascade;
+drop function if exists get_restaurant_tables(int) cascade;
+drop function if exists update_service_check_impact(int, int, int, time, time, boolean) cascade;
+drop function if exists get_available_slots(int, date, int, int) cascade;
+
+drop type if exists reservation_type cascade;
+drop type if exists restaurant_type cascade;
+drop type if exists table_type cascade;
+drop type if exists available_slot_type cascade;
 
 create type reservation_type as (
-                                id int,
-                                client int,
-                                restaurant int,
-                                datetime timestamp,
-                                number_of_guests int,
-                                status text,
-                                special_requests text,
-                                restaurant_name text,
-                                restaurant_city text,
-                                restaurant_address text,
-                                restaurant_phone text,
-                                full_name_client text,
-                                email_client text,
-                                phone_client text
+                                    id int,
+                                    client int,
+                                    restaurant int,
+                                    datetime timestamp,
+                                    number_of_guests int,
+                                    status text,
+                                    special_requests text,
+                                    restaurant_name text,
+                                    restaurant_city text,
+                                    restaurant_address text,
+                                    restaurant_phone text,
+                                    full_name_client text,
+                                    email_client text,
+                                    phone_client text
                                 );
 
 create type restaurant_type as (
-                               id int,
-                               name text,
-                               address text,
-                               city text,
-                               phone text,
-                               description text,
-                               rating double precision,
-                               price_range int,
-                               slot_duration int,
-                               services_json json,
-                               start_time time,
-                               end_time time,
-                               last_reservation_date timestamp,
-                               last_reservation_status text,
-                               has_pending_res boolean,
-                               pending_res_count int
+                                   id int,
+                                   name text,
+                                   address text,
+                                   city text,
+                                   phone text,
+                                   description text,
+                                   rating double precision,
+                                   price_range int,
+                                   slot_duration int,
+                                   services_json json,
+                                   start_time time,
+                                   end_time time,
+                                   last_reservation_date timestamp,
+                                   last_reservation_status text,
+                                   has_pending_res boolean,
+                                   pending_res_count int
                                );
 
 create type table_type as (
-                                id int,
-                                restaurant int,
-                                table_number int,
-                                capacity int,
-                                is_occupied boolean,
-                                is_number_duplicate boolean,
-                                min_required_capacity int
-                               );
+                              id int,
+                              restaurant int,
+                              table_number int,
+                              capacity int,
+                              is_occupied boolean,
+                              is_number_duplicate boolean,
+                              min_required_capacity int
+                          );
 
-
-
-
-
+create type available_slot_type as (
+                                       slot_time time,
+                                       is_available boolean,
+                                       reason text
+                                   );
 /**************************************************************
   Function get_simulated_time()
  **************************************************************/
-
 create or replace function get_simulated_time()
     returns timestamp
     set search_path from current as
@@ -72,11 +81,9 @@ $$ language plpgsql security definer;
 
 grant execute on function get_simulated_time() to anon, authenticated;
 
-
 /**************************************************************
   Function set_simulated_time()
  **************************************************************/
-
 create or replace function set_simulated_time(new_time timestamp)
     returns void
     set search_path from current as
@@ -93,53 +100,50 @@ $$ language plpgsql security definer;
 
 grant execute on function set_simulated_time(timestamp) to anon, authenticated;
 
-
-
 /**************************************************************
   Function get_my_reservations
  **************************************************************/
-
 create or replace function get_my_reservations()
-returns setof reservation_type as $$
+    returns setof reservation_type
+    set search_path from current as $$
 declare
     current_user_id int := auth.id();
 begin
-
     if current_user_id is null then
         return;
     end if;
 
     return query
-    select
-        r.id,
-        r.client,
-        r.restaurant,
-        r.datetime,
-        r.number_of_guests,
-        r.status::text,
-        r.special_requests,
-        res.name::text,
-        res.city::text,
-        null::text as restaurant_address,
-        null::text as restaurant_phone,
-        null::text as full_name_client,
-        null::text as email_client,
-        null::text as phone_client
-    from reservations r
-    join restaurants res on r.restaurant = res.id
-    where r.client = current_user_id
-    order by r.datetime desc;
+        select
+            r.id,
+            r.client,
+            r.restaurant,
+            r.datetime,
+            r.number_of_guests,
+            r.status::text,
+            r.special_requests,
+            res.name::text,
+            res.city::text,
+            null::text as restaurant_address,
+            null::text as restaurant_phone,
+            null::text as full_name_client,
+            null::text as email_client,
+            null::text as phone_client
+        from reservations r
+                 join restaurants res on r.restaurant = res.id
+        where r.client = current_user_id
+        order by r.datetime desc;
 end;
 $$ language plpgsql stable security definer;
 
 grant execute on function get_my_reservations() to authenticated;
 
 /**************************************************************
-  Function get_all_restaurant
+  Function get_all_restaurants
  **************************************************************/
-
 create or replace function get_all_restaurants()
-    returns setof restaurant_type as $$
+    returns setof restaurant_type
+    set search_path from current as $$
 declare
     current_user_id int := auth.id();
 begin
@@ -164,7 +168,6 @@ begin
                last_res.status::text as last_reservation_status,
                null::boolean as has_pending_res,
                null::int as pending_res_count
-
         from restaurants r
                  left join lateral (
             select res.datetime, res.status
@@ -178,15 +181,14 @@ begin
 end;
 $$ language plpgsql stable security definer;
 
-grant execute on function get_all_restaurants to authenticated;
-
+grant execute on function get_all_restaurants() to authenticated;
 
 /**************************************************************
   Function search_restaurants
  **************************************************************/
-
 create or replace function search_restaurants(p_search text default '')
-    returns setof restaurant_type as $$
+    returns setof restaurant_type
+    set search_path from current as $$
 declare
     v_client_id int := auth.id();
 begin
@@ -229,18 +231,13 @@ begin
             res.rating,
             res.price_range,
             res.slot_duration,
-
             coalesce(s_res.services_list, '[]'::json) as services_json,
-
             null::time as start_time,
             null::time as end_time,
-
             c_res.datetime as last_reservation_date,
             c_res.status as last_reservation_status,
-
             (coalesce(p_cnt.total, 0) > 0) as has_pending_res,
             coalesce(p_cnt.total, 0)::int as pending_res_count
-
         from restaurants res
                  left join client_reservations c_res on res.id = c_res.restaurant
                  left join pending_counts p_cnt on res.id = p_cnt.restaurant
@@ -260,27 +257,19 @@ grant execute on function search_restaurants(text) to authenticated;
 /**************************************************************
   Function get_available_slots
  **************************************************************/
-
-create type available_slot_type as (
-                                       slot_time time,
-                                       is_available boolean,
-                                       reason text
-                                   );
-
--- 3. On crée la fonction avec le paramètre d'exclusion optionnel
 create or replace function get_available_slots(
     p_restaurant_id int,
     p_date date,
     p_num_guests int,
-    p_exclude_reservation_id int default null -- 💡 Gère l'add (null) et l'edit (id)
-) returns setof available_slot_type as $$
+    p_exclude_reservation_id int default null
+) returns setof available_slot_type
+    set search_path from current as $$
 declare
     v_client_id int := auth.id();
     v_day_of_week int;
     v_slot_duration interval;
     v_rec record;
     v_service_record record;
-    v_slot_timestamp timestamp;
     v_already_booked boolean;
     v_total_capacity int;
     v_occupied_seats int;
@@ -290,12 +279,10 @@ begin
 
     v_day_of_week := extract(isodow from p_date);
 
-    -- Capacité maximale physique globale du restaurant
     select coalesce(sum(t.capacity), 0) into v_total_capacity
     from tables t
     where t.restaurant = p_restaurant_id;
 
-    -- Calcul des places occupées sur TOUTE LA JOURNÉE (en excluant la résa en cours d'édition)
     select coalesce(sum(res.number_of_guests), 0) into v_occupied_seats
     from reservations res
     where res.restaurant = p_restaurant_id
@@ -303,7 +290,6 @@ begin
       and res.status in ('pending', 'confirmed')
       and (p_exclude_reservation_id is null or res.id != p_exclude_reservation_id);
 
-    -- Vérification de doublon pour ce jour-là (en excluant la résa en cours d'édition)
     select exists (
         select 1 from reservations r
         where r.client = v_client_id
@@ -317,7 +303,6 @@ begin
         select start_time, end_time from services
         where restaurant = p_restaurant_id and day_of_week = v_day_of_week
     ) loop
-
             for v_rec in (
                 select c::time as slot from generate_series(
                                                     (p_date + v_service_record.start_time),
@@ -325,7 +310,6 @@ begin
                                                     v_slot_duration
                                             ) as c
             ) loop
-
                     if v_already_booked then
                         return next (v_rec.slot, false, 'ALREADY_BOOKED_TODAY_' || v_total_capacity);
                         continue;
@@ -336,7 +320,6 @@ begin
                     else
                         return next (v_rec.slot, false, 'NO_CAPACITY_' || v_total_capacity);
                     end if;
-
                 end loop;
         end loop;
 end;
@@ -344,18 +327,16 @@ $$ language plpgsql stable security definer;
 
 grant execute on function get_available_slots(int, date, int, int) to authenticated;
 
-
 /**************************************************************
   Function save_reservation
  **************************************************************/
-
-
 create or replace function save_reservation(
     p_restaurant_id int,
     p_datetime timestamp,
     p_num_guests int,
     p_special_requests text default null
-) returns int as $$
+) returns int
+    set search_path from current as $$
 declare
     v_reservation_id int;
     v_client_id int := auth.id();
@@ -392,13 +373,13 @@ grant execute on function save_reservation to authenticated;
 /**************************************************************
   Function edit_reservation
  **************************************************************/
-
 create or replace function edit_reservation(
     p_reservation_id int,
     p_datetime timestamp,
     p_num_guests int,
     p_special_requests text default null
-) returns void as $$
+) returns void
+    set search_path from current as $$
 declare
     v_restaurant_id int;
     v_current_status text;
@@ -440,19 +421,17 @@ begin
         special_requests = p_special_requests,
         status = 'pending'
     where id = p_reservation_id;
-
 end;
 $$ language plpgsql security definer;
 
 grant execute on function edit_reservation to authenticated;
 
-
 /**************************************************************
   Function cancel_reservation_by_client
  **************************************************************/
-
 create or replace function cancel_reservation_by_client(p_reservation_id int)
-    returns void as $$
+    returns void
+    set search_path from current as $$
 declare
     v_client_id int := auth.id();
 begin
@@ -473,30 +452,12 @@ $$ language plpgsql volatile security definer;
 
 grant execute on function cancel_reservation_by_client(int) to authenticated;
 
-
-/**************************************************************
-  Function complete_reservation
- **************************************************************/
-
-
-create or replace function complete_reservation(p_reservation_id int)
-    returns void as $$
-begin
-    update reservations
-    set status = 'completed'
-    where id = p_reservation_id;
-end;
-$$ language plpgsql volatile security definer;
-
-grant execute on function complete_reservation(int) to authenticated;
-
-
 /**************************************************************
   Function get_my_restaurants
  **************************************************************/
-
 create or replace function get_my_restaurants()
-    returns setof restaurant_type as $$
+    returns setof restaurant_type
+    set search_path from current as $$
 declare
     v_manager_id int := auth.id();
 begin
@@ -546,14 +507,14 @@ begin
 end;
 $$ language plpgsql stable security definer;
 
-grant execute on function get_my_restaurants to authenticated;
+grant execute on function get_my_restaurants() to authenticated;
 
 /**************************************************************
   Function get_restaurant_management_reservations
  **************************************************************/
-
 create or replace function get_restaurant_management_reservations(p_restaurant_id int)
-    returns setof reservation_type as $$
+    returns setof reservation_type
+    set search_path from current as $$
 declare
     v_manager_id int := auth.id();
 begin
@@ -592,13 +553,12 @@ $$ language plpgsql stable security definer;
 
 grant execute on function get_restaurant_management_reservations(int) to authenticated;
 
-
 /**************************************************************
-  Function get_rerservation_tables
+  Function get_reservation_tables
  **************************************************************/
-
 create or replace function get_reservation_tables(p_reservation_id int)
-    returns setof tables as $$
+    returns setof tables
+    set search_path from current as $$
 begin
     return query
         select t.* from tables t
@@ -609,13 +569,12 @@ $$ language plpgsql stable security definer;
 
 grant execute on function get_reservation_tables(int) to authenticated;
 
-
 /**************************************************************
   Function get_restaurant_detail
  **************************************************************/
-
 create or replace function get_restaurant_detail(p_reservation_id int)
-    returns setof reservation_type as $$
+    returns setof reservation_type
+    set search_path from current as $$
 declare
     v_user_id int := auth.id();
     v_restaurant_id int;
@@ -658,13 +617,12 @@ $$ language plpgsql stable security definer;
 
 grant execute on function get_restaurant_detail(int) to authenticated;
 
-
 /**************************************************************
   Function get_tables_with_availability
  **************************************************************/
-
 create or replace function get_tables_with_availability(p_reservation_id int)
-    returns setof table_type as $$
+    returns setof table_type
+    set search_path from current as $$
 declare
     v_manager_id int := auth.id();
     v_restaurant_id int;
@@ -699,7 +657,6 @@ begin
             ) as is_occupied,
             null::boolean,
             null::int
-
         from tables t
         where t.restaurant = v_restaurant_id
         order by t.table_number;
@@ -711,9 +668,9 @@ grant execute on function get_tables_with_availability(int) to authenticated;
 /**************************************************************
   Function confirm_and_assign_tables
  **************************************************************/
-
 create or replace function confirm_and_assign_tables(p_reservation_id int, p_table_ids int[])
-    returns void as $$
+    returns void
+    set search_path from current as $$
 declare
     v_manager_id int := auth.id();
     v_restaurant_id int;
@@ -743,8 +700,12 @@ $$ language plpgsql volatile security definer;
 
 grant execute on function confirm_and_assign_tables(int, int[]) to authenticated;
 
+/**************************************************************
+  Function cancel_reservation_by_manager
+ **************************************************************/
 create or replace function cancel_reservation_by_manager(p_reservation_id int)
-    returns void as $$
+    returns void
+    set search_path from current as $$
 declare
     v_manager_id int := auth.id();
     v_restaurant_id int;
@@ -768,13 +729,12 @@ $$ language plpgsql volatile security definer;
 
 grant execute on function cancel_reservation_by_manager(int) to authenticated;
 
-
 /**************************************************************
   Function complete_reservation
  **************************************************************/
-
 create or replace function complete_reservation(p_reservation_id int)
-    returns void as $$
+    returns void
+    set search_path from current as $$
 declare
     v_manager_id int := auth.id();
     v_restaurant_id int;
@@ -794,13 +754,11 @@ begin
 end;
 $$ language plpgsql volatile security definer;
 
-grant execute on function  complete_reservation(int) to authenticated;
-
+grant execute on function complete_reservation(int) to authenticated;
 
 /**************************************************************
   Function get_restaurant_services
  **************************************************************/
-
 create or replace function get_restaurant_services(p_restaurant_id int)
     returns table (
                       service_id int,
@@ -808,7 +766,8 @@ create or replace function get_restaurant_services(p_restaurant_id int)
                       start_time time,
                       end_time time,
                       has_active_reservations boolean
-                  ) as $$
+                  )
+    set search_path from current as $$
 begin
     return query
         select
@@ -833,12 +792,9 @@ $$ language plpgsql stable security definer;
 
 grant execute on function get_restaurant_services(int) to authenticated;
 
-
 /**************************************************************
   Function get_service
  **************************************************************/
-
-
 create or replace function get_service(p_service_id int)
     returns table (
                       id int,
@@ -846,7 +802,8 @@ create or replace function get_service(p_service_id int)
                       day_of_week int,
                       start_time time,
                       end_time time
-                  ) as $$
+                  )
+    set search_path from current as $$
 begin
     return query
         select s.id, s.restaurant, s.day_of_week, s.start_time, s.end_time
@@ -857,15 +814,15 @@ $$ language plpgsql stable security definer;
 
 grant execute on function get_service(int) to authenticated;
 
-
 /**************************************************************
   Function delete_service
  **************************************************************/
-
-
 create or replace function delete_service(p_service_id int)
-    returns boolean as $$
+    returns boolean
+    set search_path from current as
+$$
 declare
+    v_manager_id int := auth.id();
     v_restaurant_id int;
     v_day_of_week int;
     v_start_time time;
@@ -876,6 +833,13 @@ begin
     into v_restaurant_id, v_day_of_week, v_start_time, v_end_time
     from services
     where id = p_service_id;
+
+    if not exists (
+        select 1 from restaurant_managers
+        where restaurant = v_restaurant_id and manager = v_manager_id
+    ) then
+        raise exception 'Accès refusé : vous n''êtes pas le manager de ce restaurant.';
+    end if;
 
     select count(*)::int into v_count
     from reservations
@@ -896,11 +860,9 @@ $$ language plpgsql volatile security definer;
 
 grant execute on function delete_service(int) to authenticated;
 
-
 /**************************************************************
   Function update_service_check_impact
  **************************************************************/
-
 create or replace function update_service_check_impact(
     p_service_id int,
     p_restaurant_id int,
@@ -912,20 +874,33 @@ create or replace function update_service_check_impact(
     returns table (
                       impacted_reservations_count int,
                       is_updated boolean
-                  ) as $$
+                  )
+    set search_path from current as $$
 declare
+    v_manager_id int := auth.id();
     v_restaurant_id int := p_restaurant_id;
     v_old_day int;
     v_old_start time;
     v_old_end time;
     v_count int := 0;
 begin
+    -- 💡 SÉCURITÉ : Déterminer la cible exacte du restaurant ciblé
     if p_service_id is not null and p_service_id > 0 then
         select restaurant, day_of_week, start_time, end_time
         into v_restaurant_id, v_old_day, v_old_start, v_old_end
         from services
         where id = p_service_id;
+    end if;
 
+    -- 💡 SÉCURITÉ : Vérification stricte des droits du Manager connecté
+    if not exists (
+        select 1 from restaurant_managers
+        where restaurant = v_restaurant_id and manager = v_manager_id
+    ) then
+        raise exception 'Accès refusé : vous n''êtes pas le manager de ce restaurant.';
+    end if;
+
+    if p_service_id is not null and p_service_id > 0 then
         select count(*)::int into v_count
         from reservations r
         where r.restaurant = v_restaurant_id
@@ -961,14 +936,23 @@ $$ language plpgsql volatile security definer;
 
 grant execute on function update_service_check_impact(int, int, int, time, time, boolean) to authenticated;
 
-
 /**************************************************************
   Function get_restaurant_tables
  **************************************************************/
-
 create or replace function get_restaurant_tables(p_restaurant_id int)
-    returns setof table_type as $$
+    returns setof table_type
+    set search_path from current as $$
+declare
+    v_manager_id int := auth.id();
 begin
+    -- 💡 SÉCURITÉ : Seul le manager légitime peut lister le plan des tables du restaurant
+    if not exists (
+        select 1 from restaurant_managers
+        where restaurant = p_restaurant_id and manager = v_manager_id
+    ) then
+        raise exception 'Accès refusé : vous n''êtes pas autorisé à lister ces tables.';
+    end if;
+
     return query
         select
             t.id,
@@ -986,63 +970,80 @@ $$ language plpgsql stable security definer;
 
 grant execute on function get_restaurant_tables(int) to authenticated;
 
-
 /**************************************************************
   Function get_and_check_table_impact
  **************************************************************/
-
 create or replace function get_and_check_table_impact(
     p_table_id int,
-    p_input_number int
+    p_input_number int,
+    p_restaurant_id int default null -- 💡 AJOUT DU PARAMÈTRE ICI
 )
-    returns setof table_type as $$
+    returns setof table_type
+    set search_path from current as
+$$
 declare
-    v_restaurant_id int;
+    v_manager_id int := auth.id();
+    v_restaurant_id int := p_restaurant_id;
     v_current_number int := -1;
     v_current_capacity int := 2;
     v_max_reservation_guests int := 1;
+    v_is_duplicate boolean := false;
 begin
     if p_table_id is not null and p_table_id > 0 then
         select t.restaurant, t.table_number, t.capacity
         into v_restaurant_id, v_current_number, v_current_capacity
         from tables t
         where t.id = p_table_id;
+    else
+        if v_restaurant_id is null then
+            select rm.restaurant into v_restaurant_id
+            from restaurant_managers rm
+            where rm.manager = v_manager_id
+            order by rm.restaurant asc
+            limit 1;
+        end if;
+    end if;
 
+    if not exists (
+        select 1 from restaurant_managers
+        where restaurant = v_restaurant_id and manager = v_manager_id
+    ) then
+        raise exception 'Accès refusé.';
+    end if;
+
+    select exists (
+        select 1 from tables
+        where restaurant = v_restaurant_id
+          and table_number = p_input_number
+          and (p_table_id is null or p_table_id = 0 or id != p_table_id)
+    ) into v_is_duplicate;
+
+    if p_table_id is not null and p_table_id > 0 then
         select coalesce(max(r.number_of_guests), 1) into v_max_reservation_guests
         from reservation_tables rt
                  join reservations r on r.id = rt.reservation
         where rt.table = p_table_id
           and r.status in ('pending', 'confirmed')
           and r.number_of_guests <= v_current_capacity;
-    else
-        select restaurant into v_restaurant_id
-        from restaurant_managers
-        where manager = auth.id()
-        limit 1;
     end if;
 
     return query
         select
             p_table_id,
             v_restaurant_id,
-            case when p_input_number = 0 then v_current_number else p_input_number end,
+            case when p_table_id is not null and p_table_id > 0 and p_input_number = 0 then v_current_number else p_input_number end,
             v_current_capacity,
             false::boolean,
-            (p_input_number != v_current_number and exists (
-                select 1 from tables where restaurant = v_restaurant_id and table_number = p_input_number
-            ))::boolean,
-            v_max_reservation_guests::integer
-        from (select 1) as dummy;
+            v_is_duplicate,
+            v_max_reservation_guests::integer;
 end;
 $$ language plpgsql stable security definer;
 
-grant execute on function get_and_check_table_impact(int, int) to authenticated;
-
+grant execute on function get_and_check_table_impact(int, int, int) to authenticated;
 
 /**************************************************************
   Function save_table_data
  **************************************************************/
-
 
 create or replace function save_table_data(
     p_table_id int,
@@ -1050,8 +1051,24 @@ create or replace function save_table_data(
     p_table_number int,
     p_capacity int
 )
-    returns void as $$
+    returns void
+    set search_path from current as
+$$
+declare
+    v_manager_id int := auth.id();
+    v_target_restaurant_id int := p_restaurant_id;
 begin
+    if p_table_id is not null then
+        select restaurant into v_target_restaurant_id from tables where id = p_table_id;
+    end if;
+
+    if not exists (
+        select 1 from restaurant_managers
+        where restaurant = v_target_restaurant_id and manager = v_manager_id
+    ) then
+        raise exception 'Accès refusé : vous n''êtes pas le manager de ce restaurant.';
+    end if;
+
     if p_table_id is not null then
         update tables
         set table_number = p_table_number,

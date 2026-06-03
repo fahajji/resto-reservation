@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:prbd_2526_g01/models/reservation.dart';
 import 'package:prbd_2526_g01/providers/client_provider.dart';
-import 'package:prbd_2526_g01/providers/simulated_time_provider.dart';
 import 'package:prbd_2526_g01/views/pages/reservation_edit.dart';
 import 'package:prbd_2526_g01/views/widgets/simulated_time_banner.dart';
 
@@ -127,10 +126,8 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsPage>
         final dateStr = DateFormat('E dd/MM/yyyy', 'fr_FR').format(reservation.datetime);
         final heureStr = DateFormat('HH:mm', 'fr_FR').format(reservation.datetime);
 
-        // 💡 STATUTS TERMINAUX : Annulée ou Terminée masquent entièrement la barre d'action
         final bool isTerminalStatus = reservation.status == 'cancelled' || reservation.status == 'completed';
 
-        // Autorisation absolue pour les réservations actives (Marc et Bruno auront tous les deux accès)
         final bool canModify = !isTerminalStatus;
         final bool canCancel = !isTerminalStatus;
 
@@ -261,7 +258,6 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsPage>
                     ),
                   ),
 
-                  // 💡 Masquage total des boutons pour les statuts 'cancelled' et 'completed'
                   if (!isTerminalStatus) ...[
                     const SizedBox(height: 24),
                     Row(

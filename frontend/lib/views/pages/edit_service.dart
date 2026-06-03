@@ -188,7 +188,6 @@ class _EditServicePageState extends ConsumerState<EditServicePage> {
     }
   }
 
-  // Logic pour les erreurs de cohérence globale des heures (seulement si tout est rempli)
   String? _getLocalValidationErrorMessage() {
     if (_isTimeRangeInvalid) {
       return "L'heure de fin doit être après l'heure de début";
@@ -207,7 +206,6 @@ class _EditServicePageState extends ConsumerState<EditServicePage> {
     final String? localErrorMessage = _getLocalValidationErrorMessage();
     final bool isSaveDisabled = _isLoading || !isFormValid || localErrorMessage != null || _impactErrorMessage != null;
 
-    // Détection des oublis de sélection par bloc
     final bool showStartValidationError = _selectedDay != null && (_startHour == null || _startMin == null);
     final bool showEndValidationError = _selectedDay != null && (_endHour == null || _endMin == null);
 
@@ -253,7 +251,6 @@ class _EditServicePageState extends ConsumerState<EditServicePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 1. SELECTEUR DU JOUR
               DropdownButtonFormField<String>(
                 value: _selectedDay,
                 hint: const Text('Jour'),
@@ -267,7 +264,6 @@ class _EditServicePageState extends ConsumerState<EditServicePage> {
                 },
               ),
 
-              // Erreur d'impact API (Juste sous le jour, cf. image_12257f.png)
               if (_impactErrorMessage != null) ...[
                 const SizedBox(height: 16),
                 Row(
@@ -286,7 +282,6 @@ class _EditServicePageState extends ConsumerState<EditServicePage> {
               ],
               const SizedBox(height: 16),
 
-              // 2. BLOC HEURE DE DÉBUT
               _buildTimeRow(
                 labelHour: 'Heure de début (heure)',
                 labelMin: 'Minutes',
@@ -301,7 +296,6 @@ class _EditServicePageState extends ConsumerState<EditServicePage> {
                   _checkServiceImpact();
                 },
               ),
-              // 💡 REINTEGRATION : Message d'erreur s'il manque l'heure de début
               if (showStartValidationError)
                 const Padding(
                   padding: EdgeInsets.only(top: 8.0, left: 4.0),
@@ -309,7 +303,6 @@ class _EditServicePageState extends ConsumerState<EditServicePage> {
                 ),
               const SizedBox(height: 16),
 
-              // 3. BLOC HEURE DE FIN
               _buildTimeRow(
                 labelHour: 'Heure de fin (heure)',
                 labelMin: 'Minutes',
@@ -324,14 +317,12 @@ class _EditServicePageState extends ConsumerState<EditServicePage> {
                   _checkServiceImpact();
                 },
               ),
-              // 💡 REINTEGRATION : Message d'erreur s'il manque l'heure de fin
               if (showEndValidationError)
                 const Padding(
                   padding: EdgeInsets.only(top: 8.0, left: 4.0),
                   child: Text('Sélectionnez une heure de fin', style: TextStyle(color: Colors.red, fontSize: 12)),
                 ),
 
-              // 4. ERREURS DE COHÉRENCE GLOBALES (Inversion de temps, ou durée < 1h)
               if (localErrorMessage != null) ...[
                 const SizedBox(height: 16),
                 Row(

@@ -27,7 +27,7 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
   int _numGuests = 2;
   String? _selectedSlot;
   bool _isSlotOverbooked = false;
-  bool _hasExistingReservationToday = false; // 💡 Nouvel état de contrôle
+  bool _hasExistingReservationToday = false;
 
   int _maxRestaurantCapacity = 20;
 
@@ -150,7 +150,6 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
           ),
         );
         ref.invalidate(clientStateProvider);
-        // 💡 Redirection propre vers la liste de tes réservations
         Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false);
       }
     } catch (e) {
@@ -272,7 +271,6 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
 
                     final slots = snapshot.data ?? [];
 
-                    // 💡 Si le backend renvoie des créneaux vides (Fermeture)
                     if (slots.isEmpty) {
                       final int dayOfWeek = _selectedDate.weekday;
                       final hasServices = widget.restaurant.services.any((s) => s.dayOfWeek == dayOfWeek);
@@ -282,7 +280,6 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
                       }
                     }
 
-                    // Sélection par défaut du premier créneau
                     if (_selectedSlot == null && slots.isNotEmpty && !_hasExistingReservationToday) {
                       final firstSlot = slots.first['slot_time'];
                       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -321,7 +318,6 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
                       }
                     }
 
-                    // PostFrameCallbacks pour synchroniser l'UI sans boucles infinies
                     WidgetsBinding.instance.addPostFrameCallback((_) {
                       if (!mounted) return;
                       if (detectedMaxCapacity != _maxRestaurantCapacity) {
@@ -335,7 +331,6 @@ class _ReservationFormState extends ConsumerState<ReservationFormPage> {
                       }
                     });
 
-                    // 💡 Si l'utilisateur a déjà une réservation aujourd'hui, on cache les boutons et on affiche le message
                     if (doubleBookingDetected) {
                       return _buildAlertBox('Vous avez déjà réservé tous les services de ce jour-là.', Colors.orange);
                     }

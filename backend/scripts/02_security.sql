@@ -176,9 +176,9 @@ $$ language plpgsql security definer;
 
 grant execute on function signup to anon;
 
-    /**************************************************************
- Fonctions utilitaires vàv de la sécurité
- **************************************************************/
+/**************************************************************
+Fonctions utilitaires vàv de la sécurité
+**************************************************************/
 
 /*
  Retourne le user_id de l'utilisateur connecté via JWT

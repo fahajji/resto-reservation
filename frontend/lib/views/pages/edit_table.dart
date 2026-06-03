@@ -50,6 +50,7 @@ class _EditTablePageState extends ConsumerState<EditTablePage> {
       final table = await TableApi.getAndCheckTableImpact(
         tableId: widget.tableId!,
         inputNumber: 0,
+        restaurantId: widget.restaurantId,
       );
 
       setState(() {
@@ -57,8 +58,8 @@ class _EditTablePageState extends ConsumerState<EditTablePage> {
         _capacity = table.capacity;
         _minCapacityAllowed = table.minRequiredCapacity ?? 1;
       });
-    } catch (e) {
-      debugPrint('Erreur chargement initial : $e');
+    } catch (e, st) {
+      debugPrint('Erreur chargement initial : $e\n$st');
     } finally {
       setState(() => _isLoading = false);
     }
@@ -75,6 +76,7 @@ class _EditTablePageState extends ConsumerState<EditTablePage> {
       final table = await TableApi.getAndCheckTableImpact(
         tableId: widget.tableId ?? 0,
         inputNumber: inputNum,
+        restaurantId: widget.restaurantId,
       );
 
       setState(() {
@@ -86,8 +88,8 @@ class _EditTablePageState extends ConsumerState<EditTablePage> {
           _minCapacityAllowed = table.minRequiredCapacity ?? 1;
         }
       });
-    } catch (e) {
-      debugPrint('Erreur live impact : $e');
+    } catch (e, st) {
+      debugPrint('Erreur live impact : $e\n$st');
     }
   }
 
@@ -117,29 +119,32 @@ class _EditTablePageState extends ConsumerState<EditTablePage> {
         );
         Navigator.pop(context);
       }
-    } catch (e) {
+    } catch (e, st) {
       final errorString = e.toString();
+      debugPrint('Erreur lors de la sauvegarde de la table : $e\n$st');
 
-      if (errorString.contains('DUPLICATE_NUMBER') || errorString.contains('23505')) {
+      if (errorString.contains('DUPLICATE_NUMBER') ||
+          errorString.contains('23505') ||
+          errorString.contains('enregistrement de la table')) {
         setState(() {
           _numberFieldError = 'Ce numéro de table est déjà utilisé pour ce restaurant.';
         });
       } else {
         if (mounted) {
+          String cleanMessage = errorString.replaceAll('Exception: ', '');
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Erreur : $e'), backgroundColor: Colors.red),
+            SnackBar(content: Text('Erreur : $cleanMessage'), backgroundColor: Colors.red),
           );
         }
       }
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-
     final bool isSaveDisabled = _isLoading || _numberFieldError != null;
 
     return Scaffold(

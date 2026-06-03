@@ -4,6 +4,8 @@ import 'package:prbd_2526_g01/core/services/api_client.dart';
 import 'package:prbd_2526_g01/models/reservation.dart';
 
 class ReservationApi {
+
+  /// Récupère la liste de toutes les réservations appartenant au client actuellement connecté.
   static Future<List<Reservation>> fetchReservations() async {
     try {
       final response = await ApiClient.get('get_my_reservations');
@@ -20,6 +22,7 @@ class ReservationApi {
     }
   }
 
+  /// Extrait toutes les réservations liées à un restaurant pour l'interface de gestion du manager.
   static Future<List<Reservation>> fetchManagementReservations(
       int restaurantId) async {
     try {
@@ -32,17 +35,16 @@ class ReservationApi {
         final List<dynamic> data = json.decode(response.body);
         return data.map((e) => Reservation.fromJson(e)).toList();
       } else {
-        debugPrint('Erreur HTTP : ${response.statusCode} | Contenu : ${response
-            .body}');
+        debugPrint('Erreur HTTP : ${response.statusCode} | Contenu : ${response.body}');
         throw Exception('Failed to get reservations');
       }
     } catch (e, st) {
-      debugPrint(
-          'Erreur dans ReservationApi.fetchManagementReservations : $e\n$st');
+      debugPrint('Erreur dans ReservationApi.fetchManagementReservations : $e\n$st');
       rethrow;
     }
   }
 
+  /// Charge les détails complets et spécifiques d'une seule réservation d'après son identifiant.
   static Future<Reservation?> fetchReservationDetails(int reservationId) async {
     try {
       final response = await ApiClient.post(
@@ -57,17 +59,16 @@ class ReservationApi {
 
         return Reservation.fromJson(data.first);
       } else {
-        debugPrint('Erreur HTTP : ${response.statusCode} | Contenu : ${response
-            .body}');
+        debugPrint('Erreur HTTP : ${response.statusCode} | Contenu : ${response.body}');
         throw Exception('Failed to get reservation');
       }
     } catch (e, st) {
-      debugPrint(
-          'Erreur dans ReservationApi.fetchReservationDetails : $e\n$st');
+      debugPrint('Erreur dans ReservationApi.fetchReservationDetails : $e\n$st');
       rethrow;
     }
   }
 
+  /// Permet à un manager d'annuler manuellement une réservation enregistrée.
   static Future<void> cancelReservation(int reservationId) async {
     try {
       final response = await ApiClient.post(
@@ -80,11 +81,12 @@ class ReservationApi {
         throw Exception('Failed to confirm cancel reservation');
       }
     } catch (e, st) {
-      debugPrint('$e\n$st');
+      debugPrint('Erreur dans ReservationApi.cancelReservation : $e\n$st');
       throw Exception('Failed to confirm cancel reservation');
     }
   }
 
+  /// Modifie le statut d'une réservation pour la marquer comme terminée / honorée.
   static Future<void> completeReservation(int reservationId) async {
     try {
       final response = await ApiClient.post(
@@ -98,11 +100,12 @@ class ReservationApi {
         throw Exception('Failed to complete reservation');
       }
     } catch (e, st) {
-      debugPrint('$e\n$st');
+      debugPrint('Erreur dans ReservationApi.completeReservation : $e\n$st');
       throw Exception('Failed to complete reservation');
     }
   }
 
+  /// Interroge le serveur RPC pour lister les créneaux restants valides à une date et pour un groupe précis.
   static Future<List<Map<String, dynamic>>> fetchAvailableSlots({
     required int restaurantId,
     required String date,
@@ -131,12 +134,13 @@ class ReservationApi {
       } else {
         throw Exception('Erreur lors de la récupération des créneaux');
       }
-    } catch (e) {
-      debugPrint('Erreur fetchAvailableSlots : $e');
+    } catch (e, st) {
+      debugPrint('Erreur dans ReservationApi.fetchAvailableSlots : $e\n$st');
       rethrow;
     }
   }
 
+  /// Soumet les paramètres d'une nouvelle réservation faite par un client pour insertion en base de données.
   static Future<bool> saveReservation({
     required int restaurantId,
     required DateTime dateTime,
@@ -158,16 +162,16 @@ class ReservationApi {
         return true;
       } else {
         final Map<String, dynamic> errorBody = jsonDecode(response.body);
-        final String serverMessage = errorBody['message'] ??
-            'Erreur serveur indéterminée';
+        final String serverMessage = errorBody['message'] ?? 'Erreur serveur indéterminée';
         throw Exception(serverMessage);
       }
-    } catch (e) {
-      debugPrint('Erreur HTTP saveReservation : $e');
+    } catch (e, st) {
+      debugPrint('Erreur dans ReservationApi.saveReservation : $e\n$st');
       rethrow;
     }
   }
 
+  /// Transmet de nouveaux critères de temps ou de convives pour écraser une réservation cliente existante.
   static Future<bool> editReservation({
     required int reservationId,
     required DateTime dateTime,
@@ -185,21 +189,20 @@ class ReservationApi {
         }),
       );
 
-      if (response.statusCode == 200 || response.statusCode == 201 ||
-          response.statusCode == 204) {
+      if (response.statusCode == 200 || response.statusCode == 201 || response.statusCode == 204) {
         return true;
       } else {
         final Map<String, dynamic> errorBody = jsonDecode(response.body);
-        final String serverMessage = errorBody['message'] ??
-            'Erreur lors de la modification';
+        final String serverMessage = errorBody['message'] ?? 'Erreur lors de la modification';
         throw Exception(serverMessage);
       }
-    } catch (e) {
-      debugPrint('Erreur HTTP updateReservation : $e');
+    } catch (e, st) {
+      debugPrint('Erreur dans ReservationApi.editReservation : $e\n$st');
       rethrow;
     }
   }
 
+  /// Permet à un client de réclamer lui-même l'annulation de l'un de ses repas réservés.
   static Future<void> cancelReservationClient(int reservationId) async {
     try {
       final response = await ApiClient.post(
@@ -214,7 +217,7 @@ class ReservationApi {
         throw Exception(errorBody['message'] ?? 'Erreur lors de l’annulation de la réservation.');
       }
     } catch (e, st) {
-      debugPrint('Erreur cancelReservationClient: $e\n$st');
+      debugPrint('Erreur dans ReservationApi.cancelReservationClient : $e\n$st');
       rethrow;
     }
   }

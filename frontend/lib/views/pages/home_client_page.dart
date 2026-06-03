@@ -38,7 +38,7 @@ class _HomeClientPageState extends ConsumerState<HomeClientPage> {
     final theme = Theme.of(context);
 
     final securityNotifier = ref.watch(securityProvider.notifier);
-    final String userName = securityNotifier.loggedUser ?? 'Client';
+    final String userName = securityNotifier.loggedUserName ?? 'Client';
 
     return Scaffold(
       appBar: AppBar(
@@ -242,7 +242,6 @@ class _HomeClientPageState extends ConsumerState<HomeClientPage> {
                                           ),
                                         ],
                                       ),
-
                                       const SizedBox(height: 6),
                                       Row(
                                         children: [

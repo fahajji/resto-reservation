@@ -82,8 +82,18 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsManag
         }
 
         if (snapshot.hasError) {
+          debugPrint('Erreur lors du chargement des détails de la réservation: ${snapshot.error}\n${snapshot.stackTrace}');
           return Scaffold(
-            body: Center(child: Text('Erreur : ${snapshot.error}', style: const TextStyle(color: Colors.red))),
+            body: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: Text(
+                  'Erreur de chargement : ${snapshot.error}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.red),
+                ),
+              ),
+            ),
           );
         }
 
@@ -94,21 +104,14 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsManag
           return const Scaffold(body: Center(child: Text('Réservation introuvable.')));
         }
 
+        assignedTables.sort((a, b) => a.tableNumber.compareTo(b.tableNumber));
+
         final dateStr = DateFormat('E dd/MM/yyyy', 'fr_FR').format(reservation.datetime);
         final heureStr = DateFormat('HH:mm', 'fr_FR').format(reservation.datetime);
 
-        // 💡 CALCUL DE SÉCURITÉ ET RECONSTRUCTION DES COMPARAISONS
         final bool canComplete = !globalSimulatedTime.isBefore(reservation.datetime);
         final bool isPending = reservation.status == 'pending';
         final bool isConfirmed = reservation.status == 'confirmed';
-
-        // 🛠️ ZONE DE DEBUG SYSTEME
-        debugPrint('⏰ [DEBUG COMPLETE RULE] ID Réservation Checked: ${widget.reservationId}');
-        debugPrint('   👉 Statut en base : ${reservation.status}');
-        debugPrint('   👉 Heure Simulation active  : $globalSimulatedTime (Iso: ${globalSimulatedTime.toIso8601String()})');
-        debugPrint('   👉 Heure Repas Réservation : ${reservation.datetime} (Iso: ${reservation.datetime.toIso8601String()})');
-        debugPrint('   👉 L\'horloge simule est-elle AVANT le repas ? : ${globalSimulatedTime.isBefore(reservation.datetime)}');
-        debugPrint('   👉 Résultat d\'activation final canComplete : $canComplete');
 
         return Scaffold(
           appBar: AppBar(
@@ -145,7 +148,6 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsManag
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // CARD : INFORMATIONS CLIENT
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.all(16.0),
@@ -207,7 +209,6 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsManag
                   ),
                   const SizedBox(height: 16),
 
-                  // CARD : DÉTAILS DE LA RÉSERVATION
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.all(16.0),
@@ -335,25 +336,35 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsManag
                   ] else ...[
                     Card(
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8.0),
+                        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
                         child: Column(
-                          children: assignedTables.map((table) {
-                            return ListTile(
-                              leading: const Icon(Icons.table_restaurant),
-                              title: Row(
-                                mainAxisSize: MainAxisSize.min,
+                          children: assignedTables.asMap().entries.map((entry) {
+                            final index = entry.key;
+                            final table = entry.value;
+
+                            return Padding(
+                              padding: EdgeInsets.only(
+                                top: index == 0 ? 0.0 : 6.0,
+                                bottom: index == assignedTables.length - 1 ? 0.0 : 6.0,
+                              ),
+                              child: Row(
                                 children: [
+                                  const Icon(Icons.table_restaurant, size: 20, color: Colors.black87),
+                                  const SizedBox(width: 12),
                                   Text(
                                     'Table ${table.tableNumber}',
-                                    style: const TextStyle(fontWeight: FontWeight.w500),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w500,
+                                      fontSize: 15,
+                                    ),
                                   ),
-                                  const SizedBox(width: 8),
+                                  const SizedBox(width: 16),
+
                                   Text(
-                                    '(${table.capacity} places)',
+                                    '(${table.capacity} place${table.capacity > 1 ? 's' : ''})',
                                     style: TextStyle(
                                       color: Colors.grey[600],
                                       fontSize: 14,
-                                      fontWeight: FontWeight.normal,
                                     ),
                                   ),
                                 ],
@@ -366,7 +377,6 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsManag
                   ],
                   const SizedBox(height: 32),
 
-                  // ZONE DES BOUTONS ACTIONNABLES
                   if (isPending || isConfirmed) ...[
                     Column(
                       children: [
@@ -417,7 +427,8 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsManag
                                       );
                                       _refreshData();
                                     }
-                                  } catch (error) {
+                                  } catch (error, st) {
+                                    debugPrint('Erreur lors de la complétion de la réservation : $error\n$st');
                                     if (context.mounted) {
                                       ScaffoldMessenger.of(context).showSnackBar(
                                         SnackBar(
@@ -473,7 +484,8 @@ class _ReservationDetailsPageState extends ConsumerState<ReservationDetailsManag
                                     );
                                     _refreshData();
                                   }
-                                } catch (error) {
+                                } catch (error, st) {
+                                  debugPrint('Erreur lors de l\'annulation de la réservation : $error\n$st');
                                   if (context.mounted) {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(

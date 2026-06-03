@@ -13,6 +13,7 @@ final clientStateProvider = AsyncNotifierProvider<ClientStateNotifier, List<Rese
 
 class ClientStateNotifier extends AsyncNotifier<List<Reservation>> {
 
+  /// Initialise le provider et charge la liste initiale des réservations du client connecté.
   @override
   Future<List<Reservation>> build() async {
     final authState = ref.watch(securityProvider);
@@ -24,32 +25,38 @@ class ClientStateNotifier extends AsyncNotifier<List<Reservation>> {
     return await ReservationApi.fetchReservations();
   }
 
+  /// Récupère les détails complets d'une réservation spécifique via son identifiant.
   Future<Reservation?> getReservation(int reservationId) async {
     try {
       return await ReservationApi.fetchReservationDetails(reservationId);
-    } catch (e) {
+    } catch (e, st) {
+      debugPrint('Erreur getReservation: $e\n$st');
       throw "Something went wrong!\nPlease try again later.";
     }
   }
+
+  /// Effectue une recherche textuelle pour filtrer et obtenir la liste des restaurants correspondants.
   Future<List<Restaurant>> getSearchRestaurants(String query) async {
     try {
       return await RestaurantApi.fetchSearchRestaurants(query);
-    } catch (e) {
+    } catch (e, st) {
+      debugPrint('Erreur getSearchRestaurants: $e\n$st');
       throw "Something went wrong!\nPlease try again later.";
     }
   }
 
+  /// Recherche et retourne un restaurant spécifique par son identifiant unique.
   Future<Restaurant?> getRestaurantById(int restaurantId) async {
     try {
       final fetchedRestaurants = await RestaurantApi.fetchSearchRestaurants('');
-
       return fetchedRestaurants.firstWhere((res) => res.id == restaurantId);
-    } catch (e) {
-      debugPrint('Erreur dans getRestaurantById : $e');
+    } catch (e, st) {
+      debugPrint('Erreur dans getRestaurantById : $e\n$st');
       return null;
     }
   }
 
+  /// Soumet et enregistre une nouvelle demande de réservation pour un restaurant donné.
   Future<bool> saveReservation({
     required int restaurantId,
     required DateTime dateTime,
@@ -64,30 +71,35 @@ class ClientStateNotifier extends AsyncNotifier<List<Reservation>> {
         specialRequests: specialRequests.isEmpty ? null : specialRequests,
       );
       return success;
-    } catch (e) {
-      debugPrint('Erreur Provider saveReservation : $e');
+    } catch (e, st) {
+      debugPrint('Erreur Provider saveReservation : $e\n$st');
       rethrow;
     }
   }
 
+  /// Charge les créneaux horaires encore disponibles pour une date et un nombre de convives définis.
   Future<List<Map<String, dynamic>>> loadAvailableSlots({
     required int restaurantId,
     required DateTime date,
     required int numGuests,
     int? reservationId,
   }) async {
-    final String formattedDate = DateFormat('yyyy-MM-dd').format(date);
-
-    final response = await ReservationApi.fetchAvailableSlots(
-      restaurantId: restaurantId,
-      date: formattedDate,
-      numGuests: numGuests,
-      reservationId: reservationId,
-    );
-
-    return response;
+    try {
+      final String formattedDate = DateFormat('yyyy-MM-dd').format(date);
+      final response = await ReservationApi.fetchAvailableSlots(
+        restaurantId: restaurantId,
+        date: formattedDate,
+        numGuests: numGuests,
+        reservationId: reservationId,
+      );
+      return response;
+    } catch (e, st) {
+      debugPrint('Erreur Provider loadAvailableSlots : $e\n$st');
+      rethrow;
+    }
   }
 
+  /// Modifie les critères d'une réservation existante et actualise l'état local en cas de succès.
   Future<bool> editReservation({
     required int reservationId,
     required DateTime dateTime,
@@ -106,24 +118,25 @@ class ClientStateNotifier extends AsyncNotifier<List<Reservation>> {
         ref.invalidateSelf();
       }
       return success;
-    } catch (e) {
-      debugPrint('Erreur Provider updateReservation : $e');
+    } catch (e, st) {
+      debugPrint('Erreur Provider updateReservation : $e\n$st');
       rethrow;
     }
   }
 
+  /// Transmet une demande d'annulation de réservation de la part du client et force la mise à jour de la liste.
   Future<bool> cancelReservationClient(int reservationId) async {
     try {
       await ReservationApi.cancelReservationClient(reservationId);
-
       ref.invalidateSelf();
       return true;
-    } catch (e) {
-      debugPrint('Erreur Provider cancelReservation : $e');
+    } catch (e, st) {
+      debugPrint('Erreur Provider cancelReservationClient : $e\n$st');
       return false;
     }
   }
 
+  /// Force le rechargement complet de l'état du provider pour actualiser l'affichage des réservations.
   Future<void> refreshReservations() async {
     state = const AsyncLoading();
     ref.invalidateSelf();

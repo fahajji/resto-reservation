@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:prbd_2526_g01/views/pages/home_client_page.dart';
-import 'package:prbd_2526_g01/views/pages/login_page.dart';
-import 'package:prbd_2526_g01/views/pages/signup_page.dart';
+
 
 /// Écran carousel qui affiche tous les mockups du projet.
 class MockupCarouselScreen extends StatefulWidget {
@@ -18,7 +17,6 @@ class _MockupCarouselScreenState extends State<MockupCarouselScreen> {
   int _currentPage = 0;
 
   static final List<({String label, Widget screen})> _mockups = [
-//    (label: 'Connexion', screen: const LoginPage()),
     (label: 'Accueil client', screen: const HomeClientPage()),
   ];
 

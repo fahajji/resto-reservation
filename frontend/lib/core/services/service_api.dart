@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:prbd_2526_g01/core/services/api_client.dart';
 
 class ServiceApi {
+
+  /// Récupère la liste de tous les services (créneaux horaires) associés à un restaurant donné.
   static Future<List<Map<String, dynamic>>> getRestaurantServices(int restaurantId) async {
     try {
       final response = await ApiClient.post(
@@ -19,11 +21,12 @@ class ServiceApi {
         throw Exception('Impossible de charger les services du restaurant.');
       }
     } catch (e, st) {
-      debugPrint('Erreur getRestaurantServices: $e\n$st');
+      debugPrint('Erreur dans ServiceApi.getRestaurantServices: $e\n$st');
       rethrow;
     }
   }
 
+  /// Récupère les informations détaillées d'un service spécifique à partir de son identifiant unique.
   static Future<Map<String, dynamic>> getService(int serviceId) async {
     try {
       final response = await ApiClient.post(
@@ -48,11 +51,12 @@ class ServiceApi {
         throw Exception('Impossible de charger le service du restaurant.');
       }
     } catch (e, st) {
-      debugPrint('Erreur getService: $e\n$st');
+      debugPrint('Erreur dans ServiceApi.getService: $e\n$st');
       rethrow;
     }
   }
 
+  /// Supprime un service de la base de données d'après son identifiant unique.
   static Future<bool> deleteService(int serviceId) async {
     try {
       final response = await ApiClient.post(
@@ -68,11 +72,12 @@ class ServiceApi {
         throw Exception('Erreur serveur lors de la suppression.');
       }
     } catch (e, st) {
-      debugPrint('Erreur ServiceApi deleteService: $e\n$st');
+      debugPrint('Erreur dans ServiceApi.deleteService: $e\n$st');
       rethrow;
     }
   }
 
+  /// Crée un nouveau service (si l'ID est nul/0) ou modifie un service existant en vérifiant l'impact sur les réservations.
   static Future<Map<String, dynamic>> updateServiceCheckImpact({
     required int? serviceId,
     required int restaurantId,
@@ -101,11 +106,11 @@ class ServiceApi {
         }
         return Map<String, dynamic>.from(data);
       } else {
-        debugPrint('🚨 Erreur HTTP backend : ${response.statusCode} - ${response.body}');
+        debugPrint('Erreur HTTP backend : ${response.statusCode} - ${response.body}');
         throw Exception('Impossible d\'enregistrer le service.');
       }
     } catch (e, st) {
-      debugPrint('Erreur updateServiceCheckImpact: $e\n$st');
+      debugPrint('Erreur dans ServiceApi.updateServiceCheckImpact: $e\n$st');
       rethrow;
     }
   }
