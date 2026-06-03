@@ -33,37 +33,32 @@ create table users
 create unique index on users (trim(lower(email)));
 create unique index on users (trim(lower(full_name)));
 
-create function reset_users()
+create or replace function reset_users()
     returns void as
 $$
 begin
-    -- Désactiver temporairement les triggers sur la table pour permettre la réinitialisation
-    -- sans contraintes de règles métier
-    alter table users disable trigger all;
+    alter table users disable trigger encrypt_pass;
 
     truncate table users cascade;
 
     insert into users (id, email, password, full_name, role)
-    values (1, 'boverhaegen@epfc.eu', 'Password2,', 'Boris', 'manager'),
-           (2, 'bepenelle@epfc.eu', 'Password2,', 'Benoît', 'manager'),
-           (3, 'xapigeolet@epfc.eu', 'Password2,', 'Xavier', 'client'),
-           (4, 'mamichel@epfc.eu', 'Password2,', 'Marc', 'client'),
-           (5, 'gedielman@epfc.eu', 'Password2,', 'Geoffrey', 'manager'),
-           (6, 'brlacroix@epfc.eu', 'Password2,', 'Bruno', 'client'),
-           (7, 'client@epfc.eu', 'Password2,', 'Client', 'client'),
-           (8, 'manager@epfc.eu', 'Password2,', 'Manager', 'manager');
-
-    alter table users enable trigger all;
+    values (1, 'boverhaegen@epfc.eu', auth.crypt('Password1,', auth.gen_salt('bf')), 'Boris', 'manager'),
+           (2, 'bepenelle@epfc.eu', auth.crypt('Password1,', auth.gen_salt('bf')), 'Benoît', 'manager'),
+           (3, 'xapigeolet@epfc.eu', auth.crypt('Password1,', auth.gen_salt('bf')), 'Xavier', 'client'),
+           (4, 'mamichel@epfc.eu', auth.crypt('Password1,', auth.gen_salt('bf')), 'Marc', 'client'),
+           (5, 'gedielman@epfc.eu', auth.crypt('Password1,', auth.gen_salt('bf')), 'Geoffrey', 'manager'),
+           (6, 'brlacroix@epfc.eu', auth.crypt('Password1,', auth.gen_salt('bf')), 'Bruno', 'client'),
+           (7, 'client@epfc.eu', auth.crypt('Password1,', auth.gen_salt('bf')), 'Client', 'client'),
+           (8, 'manager@epfc.eu', auth.crypt('Password1,', auth.gen_salt('bf')), 'Manager', 'manager');
 
     perform setval('users_id_seq', (select max(id) from users));
 
-    -- met à jour les mots de passe pour forcer le hashage
-    -- noinspection SqlWithoutWhere
-    update users
-    set password = 'Password1,';
+    alter table users enable trigger encrypt_pass;
 
 end;
 $$ language plpgsql security definer;
+
+grant execute on function reset_users() to anon;
 
 /**************************************************************
  Trigger pour encrypter automatiquement le mot de passe
@@ -71,38 +66,25 @@ $$ language plpgsql security definer;
 
 create or replace function auth.encrypt_pass() returns trigger as
 $$
-declare
-    hash text;
 begin
-    -- si c'est un INSERT ou si le mot de passe a changé et 
-    -- qu'il n'est pas déjà crypté
-    if tg_op = 'INSERT' or new.password != old.password and
-                           not (new.password ~ '^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$') then
-        -- on crypte le mot de passe
-        hash = auth.crypt(new.password, auth.gen_salt('bf'));
-        update users set password = hash where users.id = new.id;
+    if tg_op = 'INSERT' or (tg_op = 'UPDATE' and new.password != old.password) then
+        if not (new.password ~ '^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$') then
+            new.password = auth.crypt(new.password, auth.gen_salt('bf'));
+        end if;
     end if;
-    return null;
+    return new;
 end
 $$ language plpgsql;
 
 drop trigger if exists encrypt_pass on users;
+
 create trigger encrypt_pass
-    -- on choisit un trigger AFTER pour permettre aux contraintes de check
-    -- de s'exécuter avant le cryptage
-    after insert or update
+    before insert or update
     on users
     for each row
 execute procedure auth.encrypt_pass();
 
-/*
- Crée les users.
-
- On doit le faire ici pour que le trigger qui hache les mots de passe soit dispo.
- */
-
-select *
-from reset_users();
+select * from reset_users();
 
 /**************************************************************
  Fonction qui permet de faire le login et retourne un jeton JWT
@@ -145,8 +127,58 @@ $$ language plpgsql security definer;
 grant execute on function login to anon;
 
 /**************************************************************
- Fonctions utilitaires vàv de la sécurité
+ Fonction qui permet de vérifier si un full_name est disponible
  **************************************************************/
+
+create or replace function is_full_name_available(full_name text) returns boolean as
+$$
+begin
+    return not exists(select 1 from users where users.full_name = is_full_name_available.full_name);
+end;
+$$ language plpgsql security definer;
+
+grant execute on function is_full_name_available to anon;
+
+
+/**************************************************************
+ Fonction qui permet de vérifier si un email est disponible
+ **************************************************************/
+
+create or replace function is_email_available(email text) returns boolean as
+$$
+begin
+    return not exists(select 1 from users where users.email = is_email_available.email);
+end;
+$$ language plpgsql security definer;
+
+grant execute on function is_email_available to anon;
+
+/**************************************************************
+ Fonction signup
+ **************************************************************/
+
+create or replace function signup(email text, password text, full_name text, role text default 'client', phone text default null) returns void
+as
+$$
+begin
+    if not is_email_available(email) then
+        raise exception 'User ''%'' already exists', signup.email;
+    end if;
+    insert into users (email, password, full_name, role, phone)
+    values (signup.email,
+            signup.password,
+            signup.full_name,
+            coalesce(signup.role, 'client')::role_type,
+            nullif(signup.phone, '')
+           );
+end
+$$ language plpgsql security definer;
+
+grant execute on function signup to anon;
+
+/**************************************************************
+Fonctions utilitaires vàv de la sécurité
+**************************************************************/
 
 /*
  Retourne le user_id de l'utilisateur connecté via JWT
