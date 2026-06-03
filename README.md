@@ -10,15 +10,15 @@ Sécurité & Organisation : L'architecture de la base de données suit la struct
 
 ### Liste des utilisateurs et mots de passes
 
-| email                 | password     | rôle     |
-|-----------------------|--------------|----------|
-| `boverhaegen@epfc.eu` | `Password1,` | `manager`|
-| `bepenelle@epfc.eu`   | `Password1,` | `manager`|
-| `xapigeolet@epfc.eu`  | `Password1,` | `client` |
-| `mamichel@epfc.eu`    | `Password1,` | `client` |
-| `brlacroix@epfc.eu`   | `Password1,` | `manager`|
-| `client@epfc.eu`      | `Password1,` | `client` |
-| `manager@epfc.eu`     | `Password1,` | `manager`|
+| email                 | password     | rôle      |
+|-----------------------|--------------|-----------|
+| `boverhaegen@epfc.eu` | `Password1,` | `manager` |
+| `bepenelle@epfc.eu`   | `Password1,` | `manager` |
+| `xapigeolet@epfc.eu`  | `Password1,` | `client`  |
+| `mamichel@epfc.eu`    | `Password1,` | `client`  |
+| `brlacroix@epfc.eu`   | `Password1,` | `manager` |
+| `client@epfc.eu`      | `Password1,` | `client`  |
+| `manager@epfc.eu`     | `Password1,` | `manager` |
 
 ### Liste des bugs connus
 
